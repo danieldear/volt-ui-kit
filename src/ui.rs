@@ -1288,6 +1288,11 @@ macro_rules! modifiers {
             pub fn accessible_label(mut self, label: impl Into<String>) -> Self {
                 self.$($field)*.accessible_label = Some(label.into()); self
             }
+            /// What a screen reader calls it: a container that acts as a
+            /// button says Button, so it's announced and activated as one.
+            pub fn accessible_role(mut self, role: crate::declarative::AccessRole) -> Self {
+                self.$($field)*.access_role = Some(role); self
+            }
             pub fn width(mut self, value: f32) -> Self { self.$($field)*.width = Some(value); self }
             /// Logical size limits; they apply to fixed, flexible and natural sizes.
             pub fn min_width(mut self, value: f32) -> Self { self.$($field)*.ext.min[0] = Some(value); self }
@@ -1493,6 +1498,35 @@ pub fn canvas_frames<C>(frames: Vec<Canvas>, frame_ms: u32, revision: u64) -> El
 /// greet new data, not every visit.
 pub fn canvas_frames_once<C>(frames: Vec<Canvas>, frame_ms: u32, revision: u64) -> Element<C> {
     frames_element(frames, frame_ms, revision, true)
+}
+/// A canvas drawn afresh every frame while it is on screen: `draw` gets the
+/// canvas, its size in logical points and a clock in seconds. For living
+/// things (Volt's Core, a voice level) that a precomputed sequence can't
+/// hold. Keep `draw` cheap: it runs at the display's refresh rate.
+///
+/// Like [`Ambient`] motion, it stops asking for frames offscreen, in a
+/// hidden, covered or unfocused window and under reduced motion, and is not
+/// drawn while offscreen. While motion is reduced `draw` gets `t = 0.0`, so
+/// make that moment the resting pose. The clock is shared and never
+/// rewinds, so reduce it before narrowing it to `f32`:
+///
+/// ```
+/// use volt_ui_kit::ui::prelude::*;
+/// let pulse: Element<()> = canvas_live(|c, [w, h], t| {
+///     let breath = (t % 4.0 / 4.0 * std::f64::consts::TAU).sin() as f32;
+///     let r = w.min(h) * (0.3 + 0.05 * breath);
+///     c.fill(VectorPath::circle(w / 2., h / 2., r), "#7DE3F4");
+/// })
+/// .key("core")
+/// .width(120.)
+/// .height(120.);
+/// ```
+pub fn canvas_live<C>(
+    draw: impl Fn(&mut Canvas, [f32; 2], f64) + Send + Sync + 'static,
+) -> Element<C> {
+    let mut element = Element::new(Kind::Canvas);
+    element.node.surface.live = Some(crate::graphics::CanvasLive(std::sync::Arc::new(draw)));
+    element
 }
 fn frames_element<C>(frames: Vec<Canvas>, frame_ms: u32, revision: u64, once: bool) -> Element<C> {
     let mut element = Element::new(Kind::Canvas);
@@ -2176,9 +2210,9 @@ pub mod prelude {
         timeline_chart, Candle, ValueRange,
     };
     pub use super::{
-        badge, button, button_bar, canvas, canvas_frames, canvas_frames_once, checkbox, column,
-        context_menu, data_item, dialog, divider, grid, hstack, lazy_list, loading,
-        mask_difference, mask_exclude, mask_intersection, mask_union, menu, menu_item,
+        badge, button, button_bar, canvas, canvas_frames, canvas_frames_once, canvas_live,
+        checkbox, column, context_menu, data_item, dialog, divider, grid, hstack, lazy_list,
+        loading, mask_difference, mask_exclude, mask_intersection, mask_union, menu, menu_item,
         menu_separator, menu_submenu, navigation, navigation_item, panel, popover, progress,
         progress_indeterminate, range_slider, responsive, row, segmented_control, select,
         select_item, separator, slider, spacer, speed_dial, spinner, split, stack, tab, tab_bar,

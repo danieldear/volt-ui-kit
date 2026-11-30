@@ -320,9 +320,10 @@ fn style_tab<C>(tab: Button<C>, variant: TabVariant, active: bool) -> Button<C> 
         (TabVariant::Line, false) => tab,
         // Chips share a stretched track equally; a natural-width track
         // (e.g. in a row) has no spare width, so they keep their size.
+        // Raised: white on light, the raised surface on dark (as iOS).
         (TabVariant::Contained, true) => tab
             .flex(1.)
-            .background(ColorToken::Base100)
+            .background("@base-100|@base-300")
             .shadow(Shadow::new().color("#0000001A").blur(4.).offset(0., 1.)),
         (TabVariant::Contained, false) => tab.flex(1.),
     }
@@ -515,7 +516,8 @@ mod tests {
         assert_eq!(e.node.padding, 3.);
         assert_eq!(e.node.align, Align::Stretch);
         let [on, off] = [&e.children[0].node, &e.children[1].node];
-        assert_eq!(on.style.background.as_deref(), Some("@base-100"));
+        // White on light, the raised surface on dark.
+        assert_eq!(on.style.background.as_deref(), Some("@base-100|@base-300"));
         assert_eq!(on.ext.border_sides, None);
         assert_eq!(off.style.background.as_deref(), Some("@base-content/0"));
         assert!(
