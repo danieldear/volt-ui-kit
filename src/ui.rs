@@ -1502,10 +1502,27 @@ pub fn canvas_frames_once<C>(frames: Vec<Canvas>, frame_ms: u32, revision: u64) 
 /// A canvas drawn afresh every frame while it is on screen: `draw` gets the
 /// canvas, its size in logical points and a clock in seconds. For living
 /// things (Volt's Core, a voice level) that a precomputed sequence can't
-/// hold. Reduced motion draws one still frame. Keep `draw` cheap: it runs at
-/// the display's refresh rate.
+/// hold. Keep `draw` cheap: it runs at the display's refresh rate.
+///
+/// Like [`Ambient`] motion, it stops asking for frames offscreen, in a
+/// hidden, covered or unfocused window and under reduced motion, and is not
+/// drawn while offscreen. While motion is reduced `draw` gets `t = 0.0`, so
+/// make that moment the resting pose. The clock is shared and never
+/// rewinds, so reduce it before narrowing it to `f32`:
+///
+/// ```
+/// use volt_ui_kit::ui::prelude::*;
+/// let pulse: Element<()> = canvas_live(|c, [w, h], t| {
+///     let breath = (t % 4.0 / 4.0 * std::f64::consts::TAU).sin() as f32;
+///     let r = w.min(h) * (0.3 + 0.05 * breath);
+///     c.fill(VectorPath::circle(w / 2., h / 2., r), "#7DE3F4");
+/// })
+/// .key("core")
+/// .width(120.)
+/// .height(120.);
+/// ```
 pub fn canvas_live<C>(
-    draw: impl Fn(&mut Canvas, [f32; 2], f32) + Send + Sync + 'static,
+    draw: impl Fn(&mut Canvas, [f32; 2], f64) + Send + Sync + 'static,
 ) -> Element<C> {
     let mut element = Element::new(Kind::Canvas);
     element.node.surface.live = Some(crate::graphics::CanvasLive(std::sync::Arc::new(draw)));

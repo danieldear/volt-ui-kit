@@ -9,8 +9,10 @@
   sinking it into the darkest one.
 - `canvas_live(draw)`: a canvas drawn afresh every frame at paint time with
   its size and a clock, for living things such as an assistant's presence or
-  a voice level. It keeps the frame loop running while it is on screen;
-  reduced motion draws one still frame.
+  a voice level. It keeps the frame loop running while it is on screen and
+  is not drawn offscreen. Reduced motion (and a hidden or unfocused window)
+  draws it once at `t = 0.0`, its resting pose. The clock is an `f64` in
+  seconds, so motion stays smooth in a window left open for weeks.
 - Steady 60 frames a second when scrolling on the CPU fallback (the iOS
   Simulator, Android emulators). A large repaint is drawn in horizontal bands
   on several threads, with the same pixels. A rounded card's clip is reused

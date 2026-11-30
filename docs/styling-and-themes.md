@@ -487,6 +487,32 @@ indicators when finished. They stop under reduced motion. Shadows and glows
 remain optional; geometry stays fixed during alpha/color animation so native
 blur masks can be reused.
 
+For continuous motion of your own drawing (an assistant's presence, a voice
+level), give a canvas a draw function that runs at paint time:
+
+```rust
+use volt_ui_kit::ui::prelude::*;
+let meter: Element<()> = canvas_live(|c, [w, h], t| {
+    let level = ((t % 1.6 / 1.6 * std::f64::consts::TAU).sin() * 0.5 + 0.5) as f32;
+    c.fill(VectorPath::rectangle(0., h * (1. - level), w, h * level), "#7EEBFF");
+})
+.key("meter")
+.width(6.)
+.height(20.);
+meter.build().unwrap();
+```
+
+`canvas_live(draw)` calls `draw` with the canvas, its size in logical points
+and the runtime's clock in seconds, every frame while the canvas is on
+screen, with no recomposition or layout per frame. It is scheduled like
+`Ambient`: it stops asking for frames offscreen, while the window is hidden,
+covered or unfocused, and under reduced motion, and is not drawn at all while
+offscreen. While motion is reduced `draw` gets `t = 0.0`, so make that the
+resting pose. The clock is an `f64` that counts from when the window opened
+and never rewinds: take it modulo your cycle before narrowing it to `f32`.
+To change what it draws, compose a new draw function; it takes over on the
+next frame.
+
 Floating subtrees use continuous subpixel composition in the built-in raster/GPU
 adapters, keeping text, borders and backgrounds moving together. GPU drawing
 stays vector-based; software uses filtered composition (bilinear for pure

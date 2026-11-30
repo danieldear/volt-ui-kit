@@ -771,8 +771,11 @@ pub struct Canvas {
 }
 /// Draws a canvas afresh each frame at paint time (see `ui::canvas_live`):
 /// called with the canvas, its size in logical points and the seconds the
-/// runtime's clock has run. No recomposition or layout per frame.
-pub type LiveDraw = dyn Fn(&mut Canvas, [f32; 2], f32) + Send + Sync;
+/// runtime's clock has run, or `0.0` while motion is reduced. No
+/// recomposition or layout per frame. The seconds are an `f64` because the
+/// clock counts from when the window opened: an `f32` would step in whole
+/// frames after about a day.
+pub type LiveDraw = dyn Fn(&mut Canvas, [f32; 2], f64) + Send + Sync;
 /// A canvas drawn each frame while it is on screen.
 #[derive(Clone)]
 pub struct CanvasLive(pub std::sync::Arc<LiveDraw>);

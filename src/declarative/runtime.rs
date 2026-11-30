@@ -3739,7 +3739,8 @@ impl Runtime {
             }
             boxes = Some(list);
         }
-        // Live canvases draw now's frame; reduced motion holds one moment.
+        // Live canvases on screen draw now's frame; reduced motion holds
+        // their resting pose at 0 s. Offscreen ones are not drawn at all.
         if boxes
             .as_deref()
             .unwrap_or(&self.boxes)
@@ -3747,13 +3748,13 @@ impl Runtime {
             .any(|b| b.live.is_some())
         {
             let t = if motion.reduced {
-                40.
+                0.
             } else {
-                motion.now.as_secs_f32()
+                motion.now.as_secs_f64()
             };
             let mut list = boxes.take().unwrap_or_else(|| self.boxes.clone());
             for b in &mut list {
-                if let Some(live) = &b.live {
+                if let Some(live) = b.live.as_ref().filter(|_| self.motion_visible(b)) {
                     let [_, _, w, h] = b.bounds.bounds();
                     let mut canvas = Canvas::default();
                     (live.0)(&mut canvas, [w / self.scale, h / self.scale], t);

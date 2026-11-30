@@ -679,8 +679,9 @@ heart(&App::default()).build()?;
   back to a page doesn't replay it, and reduced motion shows it finished.
 - The canvas underneath is yours too: `VectorPath::arc`, `::sector`,
   `::rounded_rectangle` and `::trimmed`; `StrokeStyle` caps, joins and dashes;
-  `Canvas::fill_gradient`, `::stroke_gradient` and `::glow_stroke`; and
-  `canvas_frames_once` for draw-ins.
+  `Canvas::fill_gradient`, `::stroke_gradient` and `::glow_stroke`;
+  `canvas_frames_once` for draw-ins; and `canvas_live` for drawing that
+  keeps moving while it's on screen, such as a level meter.
 
 ## Icons
 
