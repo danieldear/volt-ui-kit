@@ -49,6 +49,7 @@ pub struct BottomSheet<C> {
     title: Option<String>,
     open: bool,
     motion: bool,
+    radius: f32,
     detents: Vec<SheetDetent>,
     detent: usize,
     on_detent: Option<Rest<C>>,
@@ -81,6 +82,7 @@ pub fn bottom_sheet<C>(content: impl Into<Element<C>>) -> BottomSheet<C> {
         title: None,
         open: false,
         motion: true,
+        radius: RADIUS,
         detents: vec![SheetDetent::Medium],
         detent: 0,
         on_detent: None,
@@ -133,8 +135,10 @@ impl<C> BottomSheet<C> {
     pub fn size(self, height: f32) -> Self {
         self.detents([SheetDetent::Points(height)])
     }
-    /// Kept for older code; sheets use the platform's corner radius.
-    pub fn corner_radius(self, _pixels: f32) -> Self {
+    /// Override the drawn sheet's top corner radius, in logical pixels.
+    /// Platform-owned native sheets may retain their system appearance.
+    pub fn corner_radius(mut self, pixels: f32) -> Self {
+        self.radius = pixels;
         self
     }
     /// Swipe down, a tap on the scrim, Escape, Close or Cancel. Set
@@ -324,7 +328,7 @@ impl<C: 'static> From<BottomSheet<C>> for Element<C> {
             // behind it (pure black on black reads as a hole), with fields
             // still a step darker inside it.
             .background("@base-100|@base-300")
-            .rounded_on(RADIUS, Corners::Top)
+            .rounded_on(s.radius, Corners::Top)
             .shadow(tokens::shadow::xl())
             .layout_animation(Animation::spring())
             .drag_motion(
@@ -377,5 +381,44 @@ impl<C: 'static> From<BottomSheet<C>> for Element<C> {
         root.node.align = Align::Center;
         root.node.padding_top = Some(TOP_MARGIN);
         overlay_slot(slot, Some(root))
+    }
+}
+
+#[cfg(test)]
+mod radius_tests {
+    use super::*;
+
+    fn find<'a>(node: &'a Node, id: &str) -> Option<&'a Node> {
+        if node.id() == id {
+            Some(node)
+        } else {
+            node.children().iter().find_map(|child| find(child, id))
+        }
+    }
+
+    #[test]
+    fn drawn_sheet_preserves_default_and_custom_top_corner_radii() {
+        for radius in [None, Some(0.), Some(12.), Some(40.)] {
+            let sheet = bottom_sheet(text("Generic content"))
+                .key("sheet")
+                .open(true)
+                .on_dismiss(|_: &mut ()| {});
+            let sheet = match radius {
+                Some(radius) => sheet.corner_radius(radius),
+                None => sheet,
+            };
+            let element: Element<()> = sheet.into();
+            let (doc, _) = element.build().unwrap().into_parts();
+            let radius = radius.unwrap_or(RADIUS);
+            assert_eq!(
+                find(doc.root(), "sheet-content").unwrap().style.corners,
+                Some([
+                    Rounding::Radius(radius),
+                    Rounding::Radius(radius),
+                    Rounding::Radius(0.),
+                    Rounding::Radius(0.),
+                ])
+            );
+        }
     }
 }

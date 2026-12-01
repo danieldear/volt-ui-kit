@@ -518,6 +518,9 @@ pub struct GpuPresenter {
     pipeline: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
     texture: Option<wgpu::Texture>,
+    /// True only while the presentation texture matches the painter's last
+    /// software framebuffer. A GPU draw invalidates incremental upload reuse.
+    software_texture_valid: bool,
     bind_group: Option<wgpu::BindGroup>,
     /// Reusable strip target for frames rendered in horizontal bands.
     strip: Option<StripTarget>,
@@ -554,8 +557,49 @@ fn surface_limits(available: wgpu::Limits) -> wgpu::Limits {
         .min(available.max_inter_stage_shader_variables);
     requested
 }
+fn software_upload_region(
+    damage: super::raster::Damage,
+    fresh_texture: bool,
+    software_texture_valid: bool,
+    [w, h]: [u32; 2],
+) -> Option<[u32; 4]> {
+    match damage {
+        _ if fresh_texture || !software_texture_valid => Some([0, 0, w, h]),
+        super::raster::Damage::None => None,
+        super::raster::Damage::Rect(r) => Some(r),
+        super::raster::Damage::Full => Some([0, 0, w, h]),
+    }
+}
 #[cfg(test)]
 mod platform_limits_tests {
+    #[test]
+    fn fallback_upload_does_not_reuse_pixels_overwritten_by_gpu() {
+        use super::{super::raster::Damage, software_upload_region};
+        let size = [400, 200];
+        assert_eq!(
+            software_upload_region(Damage::None, false, true, size),
+            None
+        );
+        // Software A, then GPU B, then software A again: software damage is
+        // None, but the shared texture still needs all of A uploaded again.
+        assert_eq!(
+            software_upload_region(Damage::None, false, false, size),
+            Some([0, 0, 400, 200])
+        );
+        let partial = [10, 20, 30, 40];
+        assert_eq!(
+            software_upload_region(Damage::Rect(partial), false, true, size),
+            Some(partial)
+        );
+        assert_eq!(
+            software_upload_region(Damage::Rect(partial), false, false, size),
+            Some([0, 0, 400, 200])
+        );
+        assert_eq!(
+            software_upload_region(Damage::None, true, true, size),
+            Some([0, 0, 400, 200])
+        );
+    }
     #[test]
     fn cpu_adapter_fallback_is_explicit_and_hardware_gpu_policy_is_unchanged() {
         use super::*;
@@ -830,6 +874,7 @@ impl GpuPresenter {
             pipeline,
             layout,
             texture: None,
+            software_texture_valid: false,
             bind_group: None,
             strip: None,
             renderer,
@@ -974,12 +1019,13 @@ impl GpuPresenter {
                 let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(6));
                 let (pixmap, damage) =
                     painter.rasterize_incremental_parallel(batches, background, threads)?;
-                let region = match damage {
-                    _ if fresh_texture => Some([0, 0, w, h]),
-                    super::raster::Damage::None => None,
-                    super::raster::Damage::Rect(r) => Some(r),
-                    super::raster::Damage::Full => Some([0, 0, w, h]),
-                };
+                let region = software_upload_region(
+                    damage,
+                    fresh_texture,
+                    self.software_texture_valid,
+                    [w, h],
+                );
+                self.software_texture_valid = true;
                 match region.filter(|[x0, y0, x1, y1]| x1 > x0 && y1 > y0) {
                     None => 0,
                     Some([x0, y0, x1, y1]) => {
@@ -1015,6 +1061,9 @@ impl GpuPresenter {
                 }
             }
             Some(renderer) => {
+                // Invalidate before rendering: even a failed GPU submission
+                // must not leave the next fallback trusting stale provenance.
+                self.software_texture_valid = false;
                 render_frame(
                     &self.device,
                     &self.queue,

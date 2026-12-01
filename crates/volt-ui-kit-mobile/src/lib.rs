@@ -9,7 +9,7 @@ mod protocol;
 mod updates;
 pub use application::{system_palette, Application, HostContext};
 pub use protocol::{PlatformEvent, SystemColors, HOST_ABI_VERSION};
-pub use updates::Updater;
+pub use updates::{Updater, UPDATE_QUEUE_CAPACITY};
 pub use volt_ui_kit as ui_kit;
 
 #[cfg(target_os = "ios")]

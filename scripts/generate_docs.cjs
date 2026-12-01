@@ -24,6 +24,8 @@ const guideDefs = [
  ['app-services','Application services','Background work, commands, files, menus, notifications and packaging.'],
  ['json-ui','Optional JSON frontend','Data-only declarations with behavior owned by your Rust application.'],
  ['architecture','Architecture','The frame pipeline, ownership, accessibility and resource boundaries.'],
+ ['platform-support','Platform support','Capabilities and status across macOS, Windows, Linux, web, iOS and Android, with separate verification evidence.'],
+ ['async-and-events','Async work and events','UI-thread ownership, background work, bounded queues, cancellation and callback delivery.'],
  ['web-prototype','WebAssembly prototype','Experimental Rust components in a browser canvas, with WebGPU and software presentation.'],
  ['android-prototype','Experimental Android','Reusable Android host, Rust-first APK template, native input and explicit device-validation limits.'],
  ['ios-prototype','Experimental iOS','Rust pages with UIKit navigation, scrolling, controls and keyboard; the iPhone gallery and device tests.'],

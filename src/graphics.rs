@@ -745,15 +745,19 @@ impl StrokeStyle {
     }
     /// A width the renderers accept, and a dash pattern with some length.
     pub fn is_valid(&self) -> bool {
+        self.is_renderable() && self.width <= 256. && self.dash.iter().all(|d| *d <= 65_536.)
+    }
+    /// Renderer coordinates are already physical pixels. Logical input limits
+    /// must not be reapplied after DPI scaling, but finite geometry is required.
+    pub(crate) fn is_renderable(&self) -> bool {
         self.width.is_finite()
             && self.width > 0.
-            && self.width <= 256.
             && self.dash.len() <= 32
-            && self
-                .dash
-                .iter()
-                .all(|d| d.is_finite() && *d >= 0. && *d <= 65_536.)
-            && (self.dash.is_empty() || self.dash.iter().sum::<f32>() > 0.)
+            && self.dash.iter().all(|d| d.is_finite() && *d >= 0.)
+            && (self.dash.is_empty() || {
+                let total = self.dash.iter().sum::<f32>();
+                total.is_finite() && total > 0.
+            })
     }
     /// The same stroke at `scale` (logical to physical pixels).
     pub fn scaled(&self, scale: f32) -> Self {
