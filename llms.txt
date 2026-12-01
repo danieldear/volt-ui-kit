@@ -1,0 +1,19 @@
+# Volt UI Kit 0.6.0 — Rust UI context
+
+For the source revision containing this file; package version alone is not an API pin.
+Use volt_ui_kit::ui::prelude::* for typed views. A view borrows &State and returns
+Element<State>. Events receive &mut State; do not capture a borrow from view().
+Use .key(stable_id) on interactive controls; scope child state with .map_state().
+Start a native window with native::Application::new(title, state, view).run().
+Start a portable desktop project: cargo volt new my-app --template navigation.
+The JSON format is data, not executable Rust; see docs/json-ui.md for its limits.
+Worker messages are bounded: coalesce optional progress; retry required completions
+off the UI thread, stop on Closed and reject obsolete generations in update().
+For complete signatures, generate cargo doc for the same revision and features.
+
+Five source-backed patterns:
+- Typed callbacks and recomposition: examples/rust_counter.rs
+- Scoped child state and an existing reducer: examples/port_one_panel.rs
+- Stable identity through reorder/removal: examples/rust_keyed_list.rs
+- Responsive stacks and breakpoints: examples/rust_responsive.rs
+- Cancellation, bounded messages and obsolete results: examples/ui_lab/jobs.rs

@@ -61,7 +61,12 @@ def build(output: Path, web_assets: Path | None = None) -> None:
             asset = web_assets / name
             if asset.is_symlink() or not asset.is_file() or not asset.resolve().is_relative_to(web_assets.resolve()):
                 raise ValueError(f"missing or linked web runtime: {name}")
+    ai_files = [ROOT / name for name in ("llms.txt", "llms-full.txt")]
+    if any(p.is_symlink() or not p.is_file() for p in ai_files):
+        raise ValueError("missing or linked AI documentation")
     output.mkdir(parents=True)
+    for p in ai_files:
+        shutil.copyfile(p, output / p.name)
     for name, source in zip(FILES, sources):
         target = output / name
         target.parent.mkdir(parents=True, exist_ok=True)

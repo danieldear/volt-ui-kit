@@ -89,9 +89,16 @@ compiled in, and an ordinary native title bar. See
 # From a checkout of this repository:
 cargo install --locked --path . --features dev-tools --bin cargo-volt
 
-cargo volt new my-app --kit-path /path/to/volt-ui-kit --template navigation
+cargo volt new my-app --template navigation
 cargo volt dev my-app
 ```
+
+Desktop starters use a pinned Git dependency by default, so moving the project
+does not require a sibling toolkit checkout. Commit the generated Cargo.lock
+after the first build. Use `--kit-path /path/to/volt-ui-kit` for local toolkit
+development; the iOS and Android host templates still require that option.
+The pin is deliberate: update it explicitly after validating a newer toolkit
+revision. Bundle/release commands use `--locked` and require an up-to-date lockfile.
 
 Templates: `minimal`, `navigation`, `mail`, `settings` and `agent`. Add
 `--desktop` for macOS menus and a tray item. `new` never overwrites an existing

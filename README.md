@@ -151,12 +151,11 @@ For reproducible applications, pin the Git dependency to a reviewed commit
 with `rev = "<full-commit-sha>"` and commit `Cargo.lock`. No crates.io release
 or stable API is implied by the current package version.
 
-Or start from a template (the generator currently requires a local checkout
-via `--kit-path`, even if the CLI was installed from Git):
+Or start from a desktop template. Its manifest pins a toolkit Git revision; no sibling checkout is required. Use `--kit-path` for local toolkit development (still required for mobile hosts). Commit Cargo.lock after the first build.
 
 ```sh
 cargo install --locked --git https://github.com/danieldear/volt-ui-kit --features dev-tools --bin cargo-volt
-cargo volt new my-app --kit-path /path/to/volt-ui-kit --template navigation
+cargo volt new my-app --template navigation
 cargo volt dev my-app
 ```
 
@@ -255,3 +254,7 @@ python3 -m http.server 8768 --bind 127.0.0.1 --directory docs
 Linux desktop services use optional Rust D-Bus adapters, not GTK or a WebView.
 See [Linux desktop services](docs/app-services.md#linux-desktop-services) for
 portal dialogs, default-app dispatch, notifications, checked Trash and tray limits.
+
+### Port one screen
+
+[From egui](docs/porting/from-egui.md) · [From Iced](docs/porting/from-iced.md) · [From Tauri or Electron](docs/porting/from-tauri.md). For coding assistants use [llms.txt](llms.txt) or [the source examples](llms-full.txt) from the same revision as your dependency.

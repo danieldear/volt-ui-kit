@@ -121,8 +121,9 @@ fn steps(o: &ReleaseOptions, identity: Option<&str>, profile: Option<&str>) -> V
 fn bundling_builds_then_assembles_without_signing_steps() {
     let s = steps(&ReleaseOptions::parse(&[], false).unwrap(), None, None);
     assert_eq!(s.len(), 3);
-    assert!(s[0]
-        .starts_with("cargo build --release --bin notes --manifest-path /work/notes/Cargo.toml"));
+    assert!(s[0].starts_with(
+        "cargo build --locked --release --bin notes --manifest-path /work/notes/Cargo.toml"
+    ));
     assert_eq!(s[1], "remove /work/target/release/bundle/Notes Pro.app");
     assert_eq!(s[2], "bundle");
 }
