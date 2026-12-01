@@ -338,7 +338,7 @@ fn scaffold_configured(
         let path = kit
             .to_str()
             .ok_or_else(|| error("toolkit path must be UTF-8"))?;
-        format!("path = {}", serde_json::to_string(path)?)
+        format!("path = {}", serde_json::to_string(path).map_err(|e| error(e.to_string()))?)
     } else {
         format!(r#"git = "https://github.com/danieldear/volt-ui-kit.git", rev = "{STARTER_REV}""#)
     };
