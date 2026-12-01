@@ -1225,7 +1225,7 @@ impl GpuSceneEncoder {
                 };
                 let p = path(&p);
                 let stroke = match stroke {
-                    Some(style) if style.is_valid() => Some(kurbo_stroke(style)),
+                    Some(style) if style.is_renderable() => Some(kurbo_stroke(style)),
                     Some(_) => return Ok(()),
                     None => None,
                 };

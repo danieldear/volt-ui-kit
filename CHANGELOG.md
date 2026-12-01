@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- SDK readiness: mask and redact Password/Secret input kinds consistently,
+  preserve native prompt modal scope over drawn sheets, and gate keyboard
+  composer submission while busy. Restore drawn sheet radius overrides and
+  fail closed on destructive full-swipe actions without a clock.
+- Preserve software presentation texture provenance after GPU frames; validate
+  styled strokes in physical coordinates after logical input validation, fixing
+  valid strokes disappearing at HiDPI. Reject oversized parallel framebuffers
+  before worker allocation.
+- Bound mobile worker-to-UI updates to 256 queued changes and 64 callbacks per
+  turn, with ownership-preserving `try_update` backpressure and shutdown errors.
+  Existing `update` returns false on full as well as closed queues.
+- Write generated entitlements through a private sibling rather than following
+  output-leaf symlinks. CMS decoding is not authenticated provisioning-profile
+  validation; signer/expiry/identity verification remains an explicit release gate.
+- Audit every tracked Cargo.lock and publish a dated platform/evidence matrix
+  plus async/event delivery guidance. Reconcile source and generated guides;
+  deploying the live WASM site remains a separate maintainer operation.
+- Document the pre-1.0 migration from Drawer-backed bottom sheets to the
+  dedicated detent builder, including replaced defaults and styling methods.
+
 - `accessible_role(role)` on any container: one that acts as a button is
   announced and activated as one by VoiceOver and TalkBack.
 - Contained tabs and segmented controls raise the selected option on the

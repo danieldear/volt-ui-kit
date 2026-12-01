@@ -8,6 +8,37 @@ Use this checklist for release engineering. Use the separate
 [announcements and live projects checklist](announcements-and-projects.md) for
 community introductions, editorial submissions and adoption examples.
 
+## Current status and remaining gates
+
+The November 12 snapshot below is historical evidence, not the current support
+contract. Use the [platform matrix](platform-support.md) for the December 1
+inventory and [async/event guide](async-and-events.md) for execution boundaries.
+Readiness still requires authenticated provisioning-profile signer/expiry and
+signing-identity preflight, platform runtime acceptance at the candidate revision,
+all independent lockfile audits, API/customization compatibility and a matching
+public documentation deployment. A green suite is not an exhaustive certification.
+
+### SDK hardening follow-through
+
+- [ ] Review and merge the SDK-readiness regression fixes; rerun CI against
+  the final candidate, not only the baseline.
+- [ ] Authenticate provisioning-profile signed data, Apple signer trust,
+  expiry, team/app identifiers and signing-certificate compatibility. CMS
+  metadata decoding must not be advertised as signature verification.
+- [ ] Review the documented `BottomSheet` builder migration and mobile
+  `Updater::update` full-queue behavior with representative existing consumers.
+- [ ] Bound total parallel software scratch/cache memory and avoid duplicated
+  whole-scene tiled-opacity work; measure frame times and memory before/after.
+- [ ] Verify mobile secure editing, native prompts, gestures and assistive
+  technology in real hosts; shared Rust tests alone are insufficient.
+- [ ] Audit every tracked dependency graph. Review maintenance advisories
+  separately even when no known vulnerability fails `cargo audit`.
+- [ ] Regenerate/deploy the documentation and WASM artifact from the same
+  approved revision; verify the deployed revision and live examples.
+- [ ] Promote maps only after a reusable optional capability API, resource
+  budgets/cancellation and interaction/performance acceptance exist. Keep
+  application-specific models and workflows outside the toolkit.
+
 ## Verified snapshot: 2026-11-12
 
 This integration review covers `feat/chrome-app-integration`, based on code

@@ -85,11 +85,23 @@ actions.build()?;
 # Ok::<(), volt_ui_kit::declarative::DocumentError>(())
 ```
 
-`bottom_sheet(body)` reuses `Drawer`: bottom placement, 320-pixel default size,
-20-pixel corners, scrollable body, modal focus containment, Escape and optional
-backdrop dismissal. Use `.open(state)`, `.key(..)`, `.on_dismiss(..)`, `.size(..)`
-and `.corner_radius(..)`. Ordinary `drawer` retains its previous square-corner
-default. The sheet is inside the app window, not another native window.
+`bottom_sheet(body)` is a dedicated detented sheet: medium height by default,
+28-point top corners, a 640-point maximum width and modal focus containment.
+Supply `.open(state)`, `.key(..)` and `.on_dismiss(..)`. Choose heights with
+`.detents([SheetDetent::Medium, SheetDetent::Large])`; `.size(points)` is a
+single fixed-height detent. `.corner_radius(points)` customizes the drawn
+sheet's top corners. Platform-owned sheets may retain system styling.
+Use `.on_dismiss_attempt(..)` when closing needs confirmation; Cancel still
+calls its own action. The toolkit-drawn sheet is inside the app window.
+
+**Pre-1.0 migration:** the former `Drawer` return type is no longer the sheet
+builder. Drawer-specific `.side(..)`, root spacing and
+`.header_leading_inset(..)` calls are not preserved on `BottomSheet`. Put
+content padding/gaps on the supplied body; use `.title(..)`, `.cancel(..)` and
+`.done(..)` for the sheet header, or keep `drawer(body)` when arbitrary side
+placement and Drawer styling are required. The old 320-point / 20-point
+defaults do not describe the current sheet. These are source-level API
+changes, not a promise of unchanged pre-1.0 builder compatibility.
 
 See the live **Motion studio** Catalog page (`--page motion-studio`) for these
 actions, card expand/collapse, retained carousel slides and pointer reactions.

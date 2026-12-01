@@ -1897,6 +1897,10 @@ impl RasterPainter {
         threads: usize,
     ) -> Result<(&Pixmap, Damage), String> {
         let (w, h) = (self.viewport.width as u32, self.viewport.height as u32);
+        // Reject before allocating the base or any worker framebuffer.
+        if u64::from(w) * u64::from(h) > MAX_FRAMEBUFFER_PIXELS {
+            return Err("framebuffer exceeds 64 megapixel limit".into());
+        }
         let damage = match &self.last {
             Some(last)
                 if last.background == background
@@ -2933,7 +2937,7 @@ fn styled_paint(paint: &PathPaint) -> Option<Paint<'static>> {
 /// tiny-skia's stroke for a styled one; `None` for an invalid dash pattern.
 fn skia_stroke(style: &crate::graphics::StrokeStyle) -> Option<Stroke> {
     use crate::graphics::{LineCap, LineJoin};
-    if !style.is_valid() {
+    if !style.is_renderable() {
         return None;
     }
     let dash = if style.dash.is_empty() {

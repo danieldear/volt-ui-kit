@@ -56,5 +56,14 @@ jobs:
       - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
       - run: cargo install cargo-audit --version 0.22.2 --locked
       # Maintenance warnings stay visible; known vulnerabilities fail the job.
-      - run: cargo audit
-      - run: cargo audit --file crates/volt-ui-kit-security/Cargo.lock
+      - name: Audit every tracked dependency graph
+        shell: bash
+        run: |
+          status=0
+          count=0
+          while IFS= read -r -d '' lock; do
+            count=$((count + 1))
+            cargo audit --file "$lock" || status=1
+          done < <(git ls-files -z -- Cargo.lock '**/Cargo.lock')
+          test "$count" -gt 0 || exit 1
+          exit "$status"
