@@ -590,8 +590,9 @@ fn notarize(path: &str, profile: &str) -> Step {
 const APP_ID: &str = "com.apple.application-identifier";
 const TEAM_ID: &str = "com.apple.developer.team-identifier";
 
-/// The entitlements a provisioning profile grants, read with `security cms`
-/// (which checks Apple's signature on it) and `plutil`.
+/// Decode profile metadata with `security cms` and `plutil`. Decode success is
+/// NOT proof of an Apple signature, signer trust, expiry or identity matching.
+/// Full authenticated provisioning-profile preflight remains a release gate.
 fn profile_entitlements(path: &Path) -> io::Result<Value> {
     let decoded = Command::new("/usr/bin/security")
         .args(["cms", "-D", "-i"])
@@ -599,7 +600,7 @@ fn profile_entitlements(path: &Path) -> io::Result<Value> {
         .output()?;
     if !decoded.status.success() || decoded.stdout.is_empty() {
         return Err(error(format!(
-            "{} isn't a provisioning profile Apple signed",
+            "{} could not be decoded as a CMS provisioning profile",
             path.display()
         )));
     }
@@ -791,6 +792,58 @@ fn checked_output_root(m: &Manifest, create: bool) -> io::Result<PathBuf> {
     Ok(root)
 }
 
+/// Write a private sibling then replace the directory entry atomically: never
+/// open/truncate the destination leaf, which could be an existing symlink.
+fn write_generated_entitlements(path: &Path, contents: &str) -> io::Result<()> {
+    use std::io::Write;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let parent = path
+        .parent()
+        .ok_or_else(|| error("entitlements need a parent"))?;
+    match fs::symlink_metadata(path) {
+        Ok(m) if !m.is_file() || m.file_type().is_symlink() => {
+            return Err(error(
+                "refusing a linked or non-regular entitlements output",
+            ))
+        }
+        Ok(_) => {}
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+        Err(e) => return Err(e),
+    }
+    struct Temporary(PathBuf);
+    impl Drop for Temporary {
+        fn drop(&mut self) {
+            let _ = fs::remove_file(&self.0);
+        }
+    }
+    for _ in 0..16 {
+        let temporary_path = parent.join(format!(
+            ".volt-entitlements-{}-{}.tmp",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        let mut options = fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let mut file = match options.open(&temporary_path) {
+            Ok(file) => file,
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e),
+        };
+        let temporary = Temporary(temporary_path);
+        file.write_all(contents.as_bytes())?;
+        file.sync_all()?;
+        drop(file);
+        return fs::rename(&temporary.0, path);
+    }
+    Err(error("cannot allocate a private entitlements output"))
+}
+
 fn execute(
     step: &Step,
     m: &Manifest,
@@ -858,7 +911,7 @@ fn execute(
                 ));
             }
             eprintln!("  → write the signing entitlements");
-            fs::write(root.join(path.file_name().unwrap()), contents)
+            write_generated_entitlements(&root.join(path.file_name().unwrap()), contents)
         }
         Step::Stage { dir, app } => {
             fs::create_dir_all(dir)?;
@@ -1004,6 +1057,50 @@ pub fn main(args: &[String], release: bool) -> io::Result<()> {
 mod confinement_tests {
     use super::*;
     use std::sync::atomic::{AtomicUsize, Ordering};
+    #[cfg(unix)]
+    #[test]
+    fn entitlements_output_never_follows_a_final_symlink() {
+        let f = Fixture::new();
+        let m = f.manifest();
+        let root = checked_output_root(&m, true).unwrap();
+        let outside = f.0.join("sentinel");
+        fs::write(&outside, b"untouched").unwrap();
+        let output = out_dir(&m).join("Notes-Pro.entitlements");
+        std::os::unix::fs::symlink(&outside, &output).unwrap();
+        assert!(execute(
+            &Step::Write {
+                path: output.clone(),
+                contents: "generated".into()
+            },
+            &m,
+            &mut None
+        )
+        .is_err());
+        assert_eq!(fs::read(&outside).unwrap(), b"untouched");
+        fs::remove_file(&output).unwrap();
+        execute(
+            &Step::Write {
+                path: output.clone(),
+                contents: "first".into(),
+            },
+            &m,
+            &mut None,
+        )
+        .unwrap();
+        execute(
+            &Step::Write {
+                path: output,
+                contents: "second".into(),
+            },
+            &m,
+            &mut None,
+        )
+        .unwrap();
+        assert_eq!(
+            fs::read(root.join("Notes-Pro.entitlements")).unwrap(),
+            b"second"
+        );
+    }
     struct Fixture(PathBuf);
     impl Fixture {
         fn new() -> Self {

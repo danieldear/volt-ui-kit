@@ -4,8 +4,13 @@
 
 - **Build a real app with the kit.** Rebuild the mdstar Markdown reader and
   editor on Volt UI Kit, and fix every gap it uncovers in the kit itself.
-- **Rich text.** Styled runs within one paragraph (bold, italic, code, links),
-  selectable and copyable read-only text, and syntax colouring in the editor.
+- **SDK reliability.** Close reproduced confidentiality, modal-scope,
+  keyboard-submit, HiDPI and mixed-renderer regressions; preserve existing
+  customizations and keep overload/cancellation behavior explicit. Publish
+  the [platform support matrix](docs/platform-support.md) with dated evidence.
+- **Rich text hardening.** Styled runs, selectable/copyable text and editor
+  syntax colouring already exist. Expand real-application and accessibility
+  acceptance instead of treating implemented primitives as future features.
 - **API documentation** for every public item, written once the APIs above
   settle.
 - **Publication readiness.** Maintain the public repository, protected CI and
@@ -15,7 +20,8 @@
 
 ## Next
 
-- Upgrade to current Vello and wgpu.
+- Revalidate pinned Vello/wgpu versions and platform budgets before upgrades;
+  renderer upgrades are not substitutes for performance measurements.
 - Glass over app content: blur and tint the app's own content behind panels on
   the GPU, not just the desktop behind the window.
 - Validate the native runtime on Windows and Linux, and screen readers
@@ -91,6 +97,13 @@ Embedded-content host: native view / browser DOM / rendering surface
 - Keep search, geocoding and routing as separate optional services. Allow
   provider-specific extensions rather than limiting every engine to the
   smallest common feature set.
+- Reuse existing Rust-rendered primitives for a first optional 2D surface;
+  native-view embedding is not a prerequisite for that path. Add reusable
+  coordinate transforms, image/vector layers, picking, selection and editing
+  primitives with bounded retained geometry, job cancellation and cache budgets.
+- Keep application domain models, calculations, persistence schemas,
+  import/export and business workflows out of the toolkit. Generic geometry
+  fixtures may verify capability; no application-specific migration is implied.
 
 ### 3. First complete adapter and validation
 

@@ -277,10 +277,15 @@ fn now() -> Option<std::time::Instant> {
 }
 
 /// Whether a destructive full swipe past the line has rested long enough:
-/// `past` is whether the finger is past it now. Without a clock, always.
+/// `past` is whether the finger is past it now. Without a clock, fail closed:
+/// open the actions and require an explicit press rather than deleting.
 fn rested(key: &str, past: bool, release: bool) -> bool {
-    let Some(now) = now() else {
-        return true;
+    rested_at(key, past, release, now())
+}
+
+fn rested_at(key: &str, past: bool, release: bool, time: Option<std::time::Instant>) -> bool {
+    let Some(now) = time else {
+        return false;
     };
     ARMED.with(|armed| {
         let mut armed = armed.borrow_mut();
@@ -858,4 +863,28 @@ pub fn list_section<C>(
         );
     }
     vstack(parts).gap(8., Axis::Vertical)
+}
+
+#[cfg(test)]
+mod dwell_tests {
+    use super::*;
+
+    #[test]
+    fn absent_clock_never_authorizes_destructive_full_swipe() {
+        assert!(!rested_at("no-clock", true, false, None));
+        assert!(!rested_at("no-clock", true, true, None));
+    }
+
+    #[test]
+    fn native_hold_still_requires_dwell_and_clears_on_release_or_retreat() {
+        let start = std::time::Instant::now();
+        let end = start + FULL_HOLD;
+        assert!(!rested_at("dwell-qa", true, false, Some(start)));
+        assert!(!rested_at("dwell-qa", true, true, Some(start)));
+        assert!(!rested_at("dwell-qa", true, false, Some(start)));
+        assert!(rested_at("dwell-qa", true, true, Some(end)));
+        assert!(!rested_at("dwell-qa", true, false, Some(end)));
+        assert!(!rested_at("dwell-qa", false, false, Some(end)));
+        assert!(!rested_at("dwell-qa", true, true, Some(end)));
+    }
 }

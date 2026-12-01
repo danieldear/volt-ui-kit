@@ -179,10 +179,14 @@ impl<C> TextInput<C> {
     }
     /// What the field holds, so a phone shows the right keyboard, autofill
     /// and capitalisation: email, a URL, a one-time code, a password.
+    /// Password and Secret also enable shared masking and semantic/clipboard
+    /// redaction; `.password(false)` cannot disable that confidentiality.
     pub fn input_kind(mut self, kind: crate::declarative::InputKind) -> Self {
         self.0.node.editor.as_mut().unwrap().kind = kind;
         self
     }
+    /// Mask and redact the field even without a sensitive input kind.
+    /// `false` only disables this explicit flag, not Password/Secret semantics.
     pub fn password(mut self, value: bool) -> Self {
         self.0.node.editor.as_mut().unwrap().password = value;
         self
@@ -194,6 +198,15 @@ impl<C> TextInput<C> {
 }
 impl<C: 'static> From<TextInput<C>> for Element<C> {
     fn from(mut input: TextInput<C>) -> Self {
+        // A native keyboard hint must never make a field look secure while
+        // shared paint, clipboard or accessibility still exposes its value.
+        // Normalize once so every host follows the existing password contract.
+        if let Some(editor) = input.0.node.editor.as_mut() {
+            editor.password |= matches!(
+                editor.kind,
+                crate::declarative::InputKind::Password | crate::declarative::InputKind::Secret
+            );
+        }
         input.0.callback = Some(Callback::Text {
             change: input.1.change,
             submit: input.1.submit,

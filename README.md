@@ -5,8 +5,9 @@ Native desktop interfaces in plain Rust, drawn on the GPU.
 [Guides](docs/README.md) · [Documentation landing page](docs/index.html) ·
 [Examples](examples/README.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-**Pre-1.0:** macOS is the primary native platform. Rust 1.89+ is required;
-Windows/Linux runtime acceptance and a browser host remain work in progress.
+**Pre-1.0:** macOS is the primary native platform. Rust 1.89+ is required.
+See the [platform support matrix](docs/platform-support.md) for implemented,
+experimental and unsupported capabilities, separate from build and runtime evidence.
 
 Write a function from your state to a tree of elements. Volt UI Kit lays it
 out, draws it with [Vello](https://github.com/linebender/vello) on Metal, DX12
@@ -183,8 +184,11 @@ Rust 1.89 or newer.
 
 ## Status
 
-Version 0.6.0, pre-1.0. Tested on macOS on Apple silicon. Windows and Linux
-have local cross-compilation checks and a configured headless CI matrix; their native runtime has not been validated yet. Check
+Version 0.6.0, pre-1.0. macOS on Apple silicon is the primary native acceptance
+platform. Linux has recorded user/VM runtime acceptance on selected desktops;
+that is not every compositor, driver or revision. Windows has CI build/headless
+coverage but incomplete native runtime acceptance. The
+[platform matrix](docs/platform-support.md) records these distinctions. Check
 [Actions](https://github.com/danieldear/volt-ui-kit/actions) for actual remote
 results; configured jobs are not evidence of a passing run. The core compiles to
 WebAssembly; an [experimental browser host](docs/web-prototype.md) now renders the original Catalog components directly in the documentation, with WebGPU/software rendering. This is not full web parity. Expect API changes before 1.0.
@@ -203,6 +207,8 @@ controls the visible effect. See [Linux blur and diagnostics](docs/windows-and-r
 - [Application services](docs/app-services.md)
 - [JSON interfaces](docs/json-ui.md)
 - [Architecture](docs/architecture.md)
+- [Platform support and verification](docs/platform-support.md)
+- [Async work and responsive events](docs/async-and-events.md)
 - [Examples](examples/README.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
 ## Preview the documentation site

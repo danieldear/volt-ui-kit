@@ -15,6 +15,11 @@ profiling/snapshot guides intentionally exercise a narrower path. See the
 The current repository version is **0.6.0**; it is not a crates.io publication.
 Installation instructions remain Git/path based until publication is verified.
 
+Start platform evaluation with the [support and verification matrix](platform-support.md).
+It separates implemented APIs, experimental hosts, headless CI and native runtime
+acceptance. See [async work and events](async-and-events.md) for UI-thread rules,
+backpressure, cancellation and callback delivery.
+
 1. [Getting started](getting-started.md): install, features, your first window, templates and platform support.
 2. [Building interfaces](building-uis.md): state and callbacks, keys, layout, responsive design, layers and scrolling.
 3. [Components](components.md): buttons, navigation, fields, forms, menus, lists, tables, charts and icons.

@@ -54,22 +54,51 @@ pub(super) fn visible_overlays<'a>(
         .collect()
 }
 fn scopes(root: &Node) -> Vec<Scope> {
+    fn input_roots<'a>(node: &'a Node, roots: &mut Vec<&'a Node>) {
+        // Native prompts have no painted overlay, but still own modal input.
+        // Preserve document order here; native scopes are promoted below.
+        if node.overlay.is_some() || node.ext.prompt.is_some() {
+            roots.push(node);
+        }
+        for child in &node.children {
+            input_roots(child, roots);
+        }
+    }
     fn keys(node: &Node, ids: &mut BTreeSet<String>) {
         ids.insert(node.id.clone());
         for child in &node.children {
             keys(child, ids);
         }
     }
-    collect_overlay_nodes(root)
+    let mut roots = Vec::new();
+    input_roots(root, &mut roots);
+    // OS prompts sit above every drawn overlay regardless of declaration
+    // order. The host presents prompts().first(), so that native scope must
+    // be last (topmost); any additional native prompt remains blocked.
+    let (native, mut painted): (Vec<_>, Vec<_>) = roots
+        .into_iter()
+        .partition(|node| node.overlay.is_none() && node.ext.prompt.is_some());
+    painted.extend(native.into_iter().rev());
+    painted
         .into_iter()
         .filter_map(|node| {
-            if node.overlay.as_ref()?.kind == OverlayKind::Tooltip {
+            let options = node.overlay.clone().or_else(|| {
+                node.ext.prompt.as_ref().map(|_| Overlay {
+                    kind: OverlayKind::Modal,
+                    dismiss_action: None,
+                    backdrop_dismiss: false,
+                    escape_dismiss: false,
+                    anchor: None,
+                    position: None,
+                    keep_anchor: false,
+                })
+            })?;
+            if options.kind == OverlayKind::Tooltip {
                 return None;
             }
             let content = node.children.first()?;
             let mut ids = BTreeSet::new();
             keys(content, &mut ids);
-            let options = node.overlay.as_ref()?;
             if let Some(anchor) = options
                 .anchor
                 .as_deref()
@@ -82,7 +111,7 @@ fn scopes(root: &Node) -> Vec<Scope> {
                 id: node.id.clone(),
                 content: content.id.clone(),
                 ids,
-                options: node.overlay.clone()?,
+                options,
                 restore_focus: None,
             })
         })

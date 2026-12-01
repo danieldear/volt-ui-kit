@@ -167,7 +167,7 @@ impl<C: 'static> From<Composer<C>> for Element<C> {
         if c.busy && c.stop.is_none() {
             return invalid("busy composer requires on_stop");
         }
-        let ready = !c.value.trim().is_empty();
+        let ready = !c.busy && !c.value.trim().is_empty();
         let shown = lines(&c.value).clamp(1, c.max_lines);
         let field_height = shown as f32 * LINE + 2. * FIELD_PAD;
 

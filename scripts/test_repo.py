@@ -26,6 +26,12 @@ class PackageBoundaryTests(unittest.TestCase):
 
 
 class SecurityWorkflowTests(unittest.TestCase):
+    def test_audit_covers_all_tracked_lockfiles_not_only_the_root(self):
+        workflow = (build_docs_site.ROOT / ".github/workflows/security.yml").read_text()
+        self.assertIn("git ls-files -z -- Cargo.lock '**/Cargo.lock'", workflow)
+        self.assertIn('cargo audit --file "$lock" || status=1', workflow)
+        self.assertIn('exit "$status"', workflow)
+
     def test_history_scan_includes_merge_resolution_diffs_and_redacts_values(self):
         workflow = (build_docs_site.ROOT / ".github/workflows/security.yml").read_text()
         command = next(line for line in workflow.splitlines()
@@ -57,6 +63,23 @@ class AttributionTests(unittest.TestCase):
 
 
 class SiteTests(unittest.TestCase):
+    def test_platform_matrix_and_async_guide_are_published_and_linked(self):
+        root = build_docs_site.ROOT
+        matrix = (root / "docs/platform-support.md").read_text()
+        for platform in ("macOS", "Windows", "Linux", "Web / WASM", "iOS", "Android"):
+            self.assertIn(platform, matrix)
+        self.assertIn("Implementation, compilation and native acceptance are different facts", matrix)
+        self.assertIn("Maps remain an example-level prototype", matrix)
+        self.assertIn("platform-support.md", (root / "README.md").read_text())
+        for slug in ("platform-support", "async-and-events"):
+            self.assertIn(f"guides/{slug}.html", json.loads((root / "docs/site-manifest.json").read_text()))
+            html = (root / f"docs/guides/{slug}.html").read_text()
+            self.assertIn("bounded", html.lower())
+        for path in ("docs/components.md", "docs/guides/components.html"):
+            content = (root / path).read_text()
+            self.assertIn("dedicated detented sheet", content)
+            self.assertNotIn("`bottom_sheet(body)` reuses `Drawer`", content)
+
     def test_release_docs_agree_on_full_catalog_and_publication(self):
         root = build_docs_site.ROOT
         for name in ("README.md", "examples/README.md", "docs/getting-started.md",

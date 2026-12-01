@@ -107,7 +107,7 @@ publication remains the separate manual step in the
 ## Live Rust previews
 
 Run `python3 scripts/build_web.py` using the versioned tools in
-[the web guide](web-prototype.md). Do not commit generated JS/WASM. All 130
+[the web guide](web-prototype.md). Do not commit generated JS/WASM. All 144
 reference slots reuse original Catalog section declarations. Four sections
 covering native lifecycle/files/OS services show explicit capability notices;
 background threads and external navigation remain native-only actions.
@@ -118,3 +118,8 @@ release render resources. One shared module, at most eight active previews and
 two WebGPU surfaces prevent one device/instance per card. Verify every section
 with `scripts/test_catalog_web.cjs`, as well as `scripts/test_web.cjs` for the
 small starter/host-input fixture. Native compatibility is a separate gate.
+
+The [platform matrix](platform-support.md) and [async/event guide](async-and-events.md)
+are source guides, not claims inferred from screenshots. Regenerate their HTML
+with the other guides. Review the deployed Git revision as well as the package
+version: Pages is manually deployed and can lag merged source.
