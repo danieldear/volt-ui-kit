@@ -1,0 +1,358 @@
+# Volt UI Kit 0.6.0 — Rust UI context
+
+For the source revision containing this file; package version alone is not an API pin.
+Use volt_ui_kit::ui::prelude::* for typed views. A view borrows &State and returns
+Element<State>. Events receive &mut State; do not capture a borrow from view().
+Use .key(stable_id) on interactive controls; scope child state with .map_state().
+Start a native window with native::Application::new(title, state, view).run().
+Start a portable desktop project: cargo volt new my-app --template navigation.
+The JSON format is data, not executable Rust; see docs/json-ui.md for its limits.
+Worker messages are bounded: coalesce optional progress; retry required completions
+off the UI thread, stop on Closed and reject obsolete generations in update().
+For complete signatures, generate cargo doc for the same revision and features.
+
+Five source-backed patterns:
+- Typed callbacks and recomposition: examples/rust_counter.rs
+- Scoped child state and an existing reducer: examples/port_one_panel.rs
+- Stable identity through reorder/removal: examples/rust_keyed_list.rs
+- Responsive stacks and breakpoints: examples/rust_responsive.rs
+- Cancellation, bounded messages and obsolete results: examples/ui_lab/jobs.rs
+
+## Typed callbacks and recomposition
+Source: examples/rust_counter.rs
+
+```rust
+//! Minimal Rust-first declarative UI: one pure view and inline typed callbacks.
+#[path = "support/rust_ui.rs"]
+mod support;
+use volt_ui_kit::ui::{column, prelude::*};
+
+#[derive(Default)]
+struct Counter {
+    count: usize,
+}
+fn view(app: &Counter) -> Element<Counter> {
+    column![
+        text("Rust counter").font_size(24.).font_weight(700),
+        text("The UI is a function of your Rust state.").color("#AAB8CA"),
+        text(format!("Count: {}", app.count))
+            .font_family("monospace")
+            .font_size(36.)
+            .font_weight(600),
+        row![
+            button("Add one")
+                .key("increment")
+                .primary(true)
+                .on_click(|app: &mut Counter| app.count += 1),
+            button("Reset")
+                .key("reset")
+                .enabled(app.count > 0)
+                .on_click(|app: &mut Counter| app.count = 0),
+        ]
+        .gap(12., Axis::Horizontal),
+        text("Tab and Enter work too. Rust source changes require a rebuild.")
+            .font_size(12.)
+            .color("#AAB8CA"),
+    ]
+    .padding(28., Edge::Horizontal)
+    .padding(20., Edge::Vertical)
+    .padding(32., Edge::Top)
+    .gap(20., Axis::Vertical)
+    .font_family("system")
+    .color("#ECF1F8")
+    .background("#151B25")
+    .into()
+}
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    support::launch("Volt UI Kit — Rust Counter", Counter::default(), view)
+}
+```
+
+## Scoped child state and an existing reducer
+Source: examples/port_one_panel.rs
+
+```rust
+//! Port one settings panel without replacing a message-based domain model.
+use volt_ui_kit::{native::Application, ui::prelude::*};
+
+#[derive(Default)]
+struct App {
+    settings: Settings,
+    unrelated: usize,
+}
+#[derive(Default)]
+struct Settings {
+    enabled: bool,
+}
+enum Message {
+    Toggle,
+}
+impl Settings {
+    fn update(&mut self, msg: Message) {
+        match msg {
+            Message::Toggle => self.enabled = !self.enabled,
+        }
+    }
+}
+fn panel(s: &Settings) -> Element<Settings> {
+    button(if s.enabled { "Enabled" } else { "Disabled" })
+        .key("toggle-setting")
+        .on_click(|s: &mut Settings| s.update(Message::Toggle))
+        .into()
+}
+fn view(app: &App) -> Element<App> {
+    vstack![
+        text(format!("Other app state: {}", app.unrelated)),
+        panel(&app.settings).map_state(|app: &mut App| &mut app.settings),
+    ]
+    .into()
+}
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    Application::new("Port one panel", App::default(), view).run()
+}
+```
+
+## Stable identity through reorder/removal
+Source: examples/rust_keyed_list.rs
+
+```rust
+//! Ordinary Rust loops with stable keys: reorder and removal retain identities.
+#[path = "support/rust_ui.rs"]
+mod support;
+use volt_ui_kit::ui::{column, prelude::*};
+
+struct Task {
+    id: u64,
+    title: &'static str,
+}
+struct Tasks {
+    items: Vec<Task>,
+    removed: usize,
+}
+impl Default for Tasks {
+    fn default() -> Self {
+        Self {
+            items: vec![
+                Task {
+                    id: 1,
+                    title: "Window and event lifecycle",
+                },
+                Task {
+                    id: 2,
+                    title: "Shared layout and typography",
+                },
+                Task {
+                    id: 3,
+                    title: "Typed Rust callback integration",
+                },
+            ],
+            removed: 0,
+        }
+    }
+}
+fn view(app: &Tasks) -> Element<Tasks> {
+    let mut rows = Vec::new();
+    for task in &app.items {
+        let id = task.id; // Capture stable identity, not the current vector index.
+        rows.push(
+            row![
+                text(task.title).flex(1.),
+                button("Remove")
+                    .key(format!("remove-{id}"))
+                    .background("#29364A")
+                    .color("#ECF1F8")
+                    .accent_color("#A7B8FA")
+                    .on_click(move |app: &mut Tasks| {
+                        app.items.retain(|task| task.id != id);
+                        app.removed += 1;
+                    }),
+            ]
+            .key(format!("task-{id}"))
+            .gap(14., Axis::Both)
+            .padding(12., Edge::All)
+            .background("#1C2533")
+            .rounded(8.)
+            .into(),
+        );
+    }
+    if rows.is_empty() {
+        rows.push(
+            text("All tasks removed. Restore the example to try again.")
+                .key("empty_state")
+                .color("#AAB8CA")
+                .into(),
+        );
+    }
+    column![
+        text("Keyed Rust list").font_size(25.).font_weight(700),
+        text("Stable keys belong to items, not their position in a loop.").color("#AAB8CA"),
+        row![
+            button("Reverse order").key("reverse").primary(true)
+                .background("#A7B8FA").color("#151B25").accent_color("#A7B8FA")
+                .enabled(app.items.len() > 1)
+                .on_click(|app: &mut Tasks| app.items.reverse()),
+            button("Restore tasks").key("restore").background("#29364A")
+                .color("#ECF1F8").accent_color("#A7B8FA")
+                .on_click(|app: &mut Tasks| *app = Tasks::default()),
+            badge(format!("{} remaining", app.items.len())).background("#263249")
+                .color("#C5D2FC").font_size(12.).rounded(6.),
+        ].gap(12., Axis::Both),
+        separator().background("#334154"),
+        column(rows).key("tasks").gap(10., Axis::Both),
+        text(format!("{} tasks removed", app.removed)).font_size(12.).color("#97A7BE"),
+        text("Callbacks capture item IDs. Reordering does not redirect a Remove action to another item.")
+            .font_size(12.).italic(true).color("#AAB8CA"),
+    ].padding(24., Edge::All).gap(18., Axis::Both).font_family("system").font_size(13.)
+        .color("#ECF1F8").background("#151B25").into()
+}
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    support::launch("Volt UI Kit — Rust Keyed List", Tasks::default(), view)
+}
+```
+
+## Responsive stacks and breakpoints
+Source: examples/rust_responsive.rs
+
+```rust
+//! Resize below/above 768 logical pixels: the same keyed children change direction.
+#[path = "support/rust_ui.rs"]
+mod support;
+use volt_ui_kit::ui::prelude::*;
+
+#[derive(Default)]
+struct App {
+    back: usize,
+    front: usize,
+    compact: bool,
+}
+fn view(app: &App) -> Element<App> {
+    vstack![
+        text("Layouts that adapt").font_size(28.).font_weight(700),
+        text("Below 768: vertical. At 768 and above: horizontal. Resize keeps callbacks and focus.")
+            .color("#AAB8CA").font_size(13.),
+        stack![
+            panel![
+                badge("NAVIGATION").font_size(10.).color("#95D8C7").rounded(Rounding::Full),
+                text("Workspace").font_size(20.).font_weight(600),
+                divider().background("#344252"),
+                toggle("Compact", app.compact).key("compact")
+                    .on_change(|app: &mut App, value| app.compact = value),
+            ].key("navigation").width(220.).padding(16., Edge::All).gap(12., Axis::Both)
+                .background("#1B2631").rounded(12),
+            panel![
+                text("Overlapping layers").font_size(20.).font_weight(600),
+                text("The small button is above the large button. Click an exposed area to reach the back layer.")
+                    .font_size(13.).color("#AAB8CA"),
+                zstack![
+                    button(format!("Back layer: {}", app.back)).key("back").width(220.).height(96.)
+                        .background("#263847").rounded(12)
+                        .on_click(|app: &mut App| app.back += 1),
+                    vstack![
+                        text(format!("Back layer: {}", app.back)).font_size(11.).color("#AAB8CA"),
+                        spacer(),
+                        button(format!("Front: {}", app.front)).key("front").width(100.).height(38.)
+                            .primary(true).rounded(Rounding::Full)
+                            .on_click(|app: &mut App| app.front += 1),
+                        spacer(),
+                    ].width(220.).height(96.).padding(8., Edge::All).flow(Flow::Top),
+                ].key("layers").height(120.).padding(8., Edge::All),
+                hstack![
+                    text(format!("Back {} / Front {}", app.back, app.front)).font_family("monospace").font_size(12.),
+                    spacer(),
+                    button("Reset").key("reset").enabled(app.back + app.front > 0)
+                        .on_click(|app: &mut App| { app.back = 0; app.front = 0; }),
+                ].gap(8., Axis::Horizontal),
+            ].key("content").flex(1.).padding(16., Edge::All).gap(12., Axis::Both)
+                .background("#1B2631").rounded(12),
+        ].key("adaptive")
+            .direction(responsive(Direction::Vertical).at(Breakpoint::Md, Direction::Horizontal))
+            .gap(responsive(if app.compact { 8. } else { 12. })
+                .at(Breakpoint::Md, if app.compact { 12. } else { 20. }), Axis::Both),
+        text("VStack / HStack: fixed direction. Stack: adaptive. ZStack: back-to-front layers.")
+            .font_size(12.).color("#8C9BAD"),
+    ].padding(responsive(16.).at(Breakpoint::Md, 28.), Edge::All)
+        .gap(16., Axis::Vertical).background("#121B24").color("#E9EFF5").into()
+}
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    support::launch("Volt UI Kit — Responsive Stacks", App::default(), view)
+}
+```
+
+## Cancellation, bounded messages and obsolete results
+Source: examples/ui_lab/jobs.rs
+
+```rust
+//! Application-owned cancellation and stale-result policy, not hidden framework state.
+use super::App;
+use std::{
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+    },
+    time::Duration,
+};
+#[derive(Debug)]
+pub enum Message {
+    Progress { generation: u64, step: usize },
+}
+pub fn start(app: &mut App) {
+    let Some(sender) = app.sender.clone() else {
+        app.record("Workers are native-only; snapshots stay deterministic");
+        return;
+    };
+    app.job_cancel.store(true, Ordering::Relaxed);
+    app.job_cancel = Arc::new(AtomicBool::new(false));
+    app.job_generation = app.job_generation.wrapping_add(1);
+    app.job_progress = 0;
+    app.job_running = true;
+    let generation = app.job_generation;
+    let cancel = app.job_cancel.clone();
+    app.record("Background job started. Try clicking while it runs.");
+    std::thread::spawn(move || {
+        for step in 1..=100 {
+            std::thread::sleep(Duration::from_millis(35));
+            if cancel.load(Ordering::Relaxed) || sender.is_closed() {
+                break;
+            }
+            // This producer sends <30 messages/sec, well below the bounded queue.
+            match sender.send(Message::Progress { generation, step }) {
+                Ok(()) => {}
+                Err(volt_ui_kit::native::UiSendError::Closed) => break,
+                Err(volt_ui_kit::native::UiSendError::Full) => {
+                    // Backpressure is explicit. Do not silently lose completion.
+                    if step == 100 {
+                        while !cancel.load(Ordering::Relaxed) {
+                            std::thread::sleep(Duration::from_millis(10));
+                            if sender.send(Message::Progress { generation, step }).is_ok()
+                                || sender.is_closed()
+                            {
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    });
+}
+pub fn cancel(app: &mut App) {
+    app.job_cancel.store(true, Ordering::Relaxed);
+    app.job_generation = app.job_generation.wrapping_add(1);
+    app.job_running = false;
+    app.record("Job cancelled; any queued results from its generation are ignored");
+}
+pub fn update(app: &mut App, message: Message) {
+    match message {
+        Message::Progress { generation, step }
+            if generation == app.job_generation && app.job_running =>
+        {
+            app.job_progress = step.min(100);
+            if step >= 100 {
+                app.job_running = false;
+                app.record("Background job complete — UI state updated on event thread");
+            }
+        }
+        _ => {}
+    }
+}
+```

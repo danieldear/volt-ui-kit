@@ -8,6 +8,22 @@ import check_scaffold_sources as checker
 
 
 class ScaffoldCheckTests(unittest.TestCase):
+    def test_git_starters_reject_a_moving_revision_before_building(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+
+            def command(args, **kwargs):
+                self.assertNotEqual(args[0], 'cargo')
+                self.assertNotIn('--kit-path', args)
+                project = Path(args[2])
+                project.mkdir()
+                (project / 'Cargo.toml').write_text(
+                    '[dependencies]\nvolt-ui-kit = {git = "https://github.com/danieldear/volt-ui-kit.git", rev = "main"}\n')
+
+            with patch.object(checker, 'ROOT', root), patch.object(checker.subprocess, 'run', side_effect=command):
+                with self.assertRaisesRegex(ValueError, 'pinned remote dependency'):
+                    checker.check(root / 'cargo-volt', git_source=True)
+
     def test_all_templates_and_desktop_variants_compile_from_an_isolated_locked_fixture(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

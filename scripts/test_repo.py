@@ -327,7 +327,9 @@ class SiteTests(unittest.TestCase):
             output = Path(tmp) / "site"
             build_docs_site.build(output)
             files = {p.relative_to(output).as_posix() for p in output.rglob("*") if p.is_file()}
-            self.assertEqual(files, set(build_docs_site.FILES) | {"live/volt-host.js", "live/text-input.js"})
+            self.assertEqual(files, set(build_docs_site.FILES) | {"live/volt-host.js", "live/text-input.js", "llms.txt", "llms-full.txt"})
+            for name in ("llms.txt", "llms-full.txt"):
+                self.assertEqual((output / name).read_bytes(), (build_docs_site.ROOT / name).read_bytes())
             with self.assertRaises(ValueError):
                 build_docs_site.build(output)
             self.assertTrue((output / "index.html").is_file())

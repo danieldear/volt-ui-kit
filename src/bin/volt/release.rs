@@ -13,6 +13,7 @@ use std::{
 };
 
 pub const HELP: &str = "cargo volt bundle [--manifest-path Cargo.toml] [--universal]
+  Requires an up-to-date Cargo.lock; run cargo generate-lockfile before packaging a new app.
   Builds the release binary and the .app described by [package.metadata.volt.bundle].
 cargo volt release [--manifest-path Cargo.toml] [--universal] [--identity NAME|SHA1]
   [--notary-profile NAME] [--entitlements FILE] [--provisioning-profile FILE]
@@ -383,7 +384,7 @@ pub fn plan(
     let mut steps = Vec::new();
     let extension_bins = extension_bins(m);
     let build = |target: Option<&str>| {
-        let mut args = vec!["build", "--release", "--bin", m.bin.as_str()];
+        let mut args = vec!["build", "--locked", "--release", "--bin", m.bin.as_str()];
         for bin in &extension_bins {
             args.extend(["--bin", bin.as_str()]);
         }
@@ -748,7 +749,7 @@ pub fn accepted(output: &str) -> io::Result<()> {
 
 fn read_manifest(path: Option<&Path>) -> io::Result<Manifest> {
     let mut cmd = Command::new("cargo");
-    cmd.args(["metadata", "--format-version", "1", "--no-deps"]);
+    cmd.args(["metadata", "--locked", "--format-version", "1", "--no-deps"]);
     if let Some(p) = path {
         cmd.arg("--manifest-path").arg(p);
     }

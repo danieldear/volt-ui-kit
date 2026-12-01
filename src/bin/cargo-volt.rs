@@ -222,12 +222,20 @@ struct WindowScaffold<'a> {
 }
 #[cfg(test)]
 fn scaffold(destination: &Path, kind: &str, kit: &Path, desktop: bool) -> io::Result<()> {
-    scaffold_configured(destination, kind, kit, desktop, &WindowScaffold::default())
+    scaffold_configured(
+        destination,
+        kind,
+        Some(kit),
+        desktop,
+        &WindowScaffold::default(),
+    )
 }
+// Desktop templates target this tested toolkit API. Bump with a relocated starter build.
+const STARTER_REV: &str = "171f4cd7ad1ab7057d181dd7f097e429e238c51a";
 fn scaffold_configured(
     destination: &Path,
     kind: &str,
-    kit: &Path,
+    kit: Option<&Path>,
     desktop: bool,
     window: &WindowScaffold<'_>,
 ) -> io::Result<()> {
@@ -257,11 +265,17 @@ fn scaffold_configured(
     };
     if kind == "android" {
         ios::resolve(kind, None, desktop)?;
-        return android::scaffold(destination, kit);
+        return android::scaffold(
+            destination,
+            kit.ok_or_else(|| error("mobile host scaffolding requires --kit-path PATH"))?,
+        );
     }
     if kind == "ios" {
         ios::resolve(kind, None, desktop)?;
-        return ios::scaffold(destination, kit);
+        return ios::scaffold(
+            destination,
+            kit.ok_or_else(|| error("mobile host scaffolding requires --kit-path PATH"))?,
+        );
     }
     let mut source = template(kind)?;
     if let Some(chrome) = chrome {
@@ -315,21 +329,27 @@ fn scaffold_configured(
     if fs::symlink_metadata(destination).is_ok() {
         return Err(error("destination already exists; nothing overwritten"));
     }
-    let kit = kit.canonicalize()?;
-    // A local source dependency is required until the toolkit is published.
-    let manifest = fs::read_to_string(kit.join("Cargo.toml"))?;
-    if !manifest.contains("name = \"volt-ui-kit\"") {
-        return Err(error("--kit-path is not Volt UI Kit"));
-    }
-    let kit = kit
-        .to_str()
-        .ok_or_else(|| error("toolkit path must be UTF-8"))?;
-    let path = serde_json::to_string(kit).map_err(|e| error(e.to_string()))?;
+    let dependency = if let Some(kit) = kit {
+        let kit = kit.canonicalize()?;
+        let manifest = fs::read_to_string(kit.join("Cargo.toml"))?;
+        if !manifest.contains("name = \"volt-ui-kit\"") {
+            return Err(error("--kit-path is not Volt UI Kit"));
+        }
+        let path = kit
+            .to_str()
+            .ok_or_else(|| error("toolkit path must be UTF-8"))?;
+        format!(
+            "path = {}",
+            serde_json::to_string(path).map_err(|e| error(e.to_string()))?
+        )
+    } else {
+        format!(r#"git = "https://github.com/danieldear/volt-ui-kit.git", rev = "{STARTER_REV}""#)
+    };
     // create_dir is atomic and refuses an existing/symlink destination.
     fs::create_dir(destination)?;
     let result = (|| {
         fs::create_dir(destination.join("src"))?;
-        fs::write(destination.join("Cargo.toml"),format!("[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\nresolver = \"3\"\nrust-version = \"1.89\"\n\n[dependencies]\nvolt-ui-kit = {{ path = {path}, features = [{features}] }}\n"))?;
+        fs::write(destination.join("Cargo.toml"),format!("[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\nresolver = \"3\"\nrust-version = \"1.89\"\n\n[dependencies]\nvolt-ui-kit = {{ {dependency}, features = [{features}] }}\n"))?;
         fs::write(
             destination.join("src/main.rs"),
             source.replace("dev.volt.my_app", &app_id),
@@ -540,7 +560,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     match args.first().map(String::as_str) {
         Some("new") if args.get(1).is_some_and(|s| s == "--help") && args.len() == 2 => {
-            println!("cargo volt new PATH --kit-path PATH [--template minimal|navigation|mail|settings|agent]\n  --chrome native|custom|overlay|borderless   Initial desktop window policy\n  --control-style symbols|traffic-lights     App-drawn controls (macOS keeps native buttons)\n  --app-id com.example.my_app                Linux app_id/WM_CLASS and matching desktop filename\n  --desktop                                 Opt into macOS menus/tray and Linux services\n  --platform ios|android                    Separate mobile host templates; desktop chrome flags do not apply\n\nDefault: integrated Custom on Linux, native integrated traffic lights on macOS, native decorations on Windows. No extra global title bar. Generated Linux launchers are not installed automatically.");
+            println!("cargo volt new PATH [--kit-path PATH] [--template minimal|navigation|mail|settings|agent]\n  --chrome native|custom|overlay|borderless   Initial desktop window policy\n  --control-style symbols|traffic-lights     App-drawn controls (macOS keeps native buttons)\n  --app-id com.example.my_app                Linux app_id/WM_CLASS and matching desktop filename\n  --desktop                                 Opt into macOS menus/tray and Linux services\n  --platform ios|android                    Separate mobile host templates; require --kit-path\n\nDesktop starters use a pinned Git dependency by default. Pass --kit-path for local toolkit development.\nDefault: integrated Custom on Linux, native integrated traffic lights on macOS, native decorations on Windows. No extra global title bar. Generated Linux launchers are not installed automatically.");
         }
         Some("new") if args.len()>=2 => {
             let mut kind="minimal"; let mut kit=None; let mut desktop=false; let mut platform=None; let mut window=WindowScaffold::default(); let mut i=2;
@@ -555,7 +575,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 _=>return Err(error("unknown/missing scaffold option").into()),
             }}
             let kind=ios::resolve(kind,platform,desktop)?;
-            scaffold_configured(Path::new(&args[1]),kind,kit.ok_or_else(||error("--kit-path required until published"))?, desktop, &window)?;
+            scaffold_configured(Path::new(&args[1]),kind,kit, desktop, &window)?;
             if kind=="android" {println!("Created {}. Build: cd {}/android && ./gradlew assembleDebug; edit src/lib.rs.",args[1],args[1]);}
             else if kind=="ios" {println!("Created {}. Open {}/ios/VoltApp.xcodeproj; edit src/lib.rs (no Swift glue required).",args[1],args[1]);}
             else {println!("Created {}. Run: cargo run --manifest-path {}/Cargo.toml",args[1],args[1]);}
@@ -570,13 +590,31 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Some("bundle") => release::main(&args[1..], false)?,
         Some("release") => release::main(&args[1..], true)?,
         Some("dev") if args.len()<=2=>dev(Path::new(args.get(1).map_or(".",String::as_str)))?,
-        _=>return Err(error("Usage: cargo volt new PATH --kit-path PATH [--platform desktop|ios|android] [--template minimal|navigation|mail|settings|agent|ios|android] [--desktop] [--chrome native|custom|overlay|borderless] [--control-style symbols|traffic-lights] [--app-id com.example.my_app]\n       cargo volt dev [PATH] (runs trusted local project; rebuild/restart; apps using Application::dev_state keep state and window)\n       cargo volt bundle [--universal]   (app from [package.metadata.volt.bundle])\n       cargo volt release [--universal]  (Developer ID, notarized app and disk image)\n       cargo volt install-linux --help    (explicit Linux app/icon registration)\n       cargo volt bundle --help").into()),
+        _=>return Err(error("Usage: cargo volt new PATH [--kit-path PATH] [--platform desktop|ios|android] [--template minimal|navigation|mail|settings|agent|ios|android] [--desktop] [--chrome native|custom|overlay|borderless] [--control-style symbols|traffic-lights] [--app-id com.example.my_app]\n       cargo volt dev [PATH] (runs trusted local project; rebuild/restart; apps using Application::dev_state keep state and window)\n       cargo volt bundle [--universal]   (app from [package.metadata.volt.bundle])\n       cargo volt release [--universal]  (Developer ID, notarized app and disk image)\n       cargo volt install-linux --help    (explicit Linux app/icon registration)\n       cargo volt bundle --help").into()),
     }
     Ok(())
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn relocated_desktop_starter_has_no_checkout_dependency() {
+        let parent = DevHandoff::new(&std::env::temp_dir()).unwrap();
+        let source = parent.0.join("portable");
+        scaffold_configured(&source, "navigation", None, false, &Default::default()).unwrap();
+        let moved = parent.0.join("relocated");
+        fs::rename(source, &moved).unwrap();
+        let manifest = fs::read_to_string(moved.join("Cargo.toml")).unwrap();
+        assert!(manifest.contains(STARTER_REV) && !manifest.contains("path ="));
+        assert!(scaffold_configured(
+            &parent.0.join("phone"),
+            "ios",
+            None,
+            false,
+            &Default::default()
+        )
+        .is_err());
+    }
     #[test]
     fn scaffold_window_options_are_validated_before_creation() {
         let parent = DevHandoff::new(&std::env::temp_dir()).unwrap();
@@ -587,7 +625,7 @@ mod tests {
             style: Some("traffic-lights"),
             app_id: Some("com.example.chosen"),
         };
-        scaffold_configured(&path, "minimal", kit, false, &options).unwrap();
+        scaffold_configured(&path, "minimal", Some(kit), false, &options).unwrap();
         let source = fs::read_to_string(path.join("src/main.rs")).unwrap();
         assert!(source.contains("fn window_chrome() -> WindowChrome { WindowChrome::Custom }"));
         assert!(source.contains("WindowControlStyle::TrafficLights,"));
@@ -610,11 +648,14 @@ mod tests {
             },
         ] {
             let invalid = parent.0.join("invalid");
-            assert!(scaffold_configured(&invalid, "navigation", kit, false, &options).is_err());
+            assert!(
+                scaffold_configured(&invalid, "navigation", Some(kit), false, &options).is_err()
+            );
             assert!(!invalid.exists());
         }
         assert!(
-            scaffold_configured(&parent.0.join("mobile"), "ios", kit, false, &options).is_err()
+            scaffold_configured(&parent.0.join("mobile"), "ios", Some(kit), false, &options)
+                .is_err()
         );
     }
     #[test]

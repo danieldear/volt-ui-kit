@@ -56,8 +56,14 @@ compiled in, and an ordinary native title bar. See
 <p><code>cargo volt</code> creates a project and runs it with automatic rebuilds:</p>
 <div class="reference-code"><div>sh<span>Source</span></div><pre tabindex="0" role="region" aria-label="sh"><code>cargo install --locked --path . --features dev-tools --bin cargo-volt
 
-cargo volt new my-app --kit-path /path/to/volt-ui-kit --template navigation
-cargo volt dev my-app</code></pre></div><p>Templates: <code>minimal</code>, <code>navigation</code>, <code>mail</code>, <code>settings</code> and <code>agent</code>. Add
+cargo volt new my-app --template navigation
+cargo volt dev my-app</code></pre></div><p>Desktop starters use a pinned Git dependency by default, so moving the project
+does not require a sibling toolkit checkout. Commit the generated Cargo.lock
+after the first build. Use <code>--kit-path /path/to/volt-ui-kit</code> for local toolkit
+development; the iOS and Android host templates still require that option.
+The pin is deliberate: update it explicitly after validating a newer toolkit
+revision. Bundle/release commands use <code>--locked</code> and require an up-to-date lockfile.</p>
+<p>Templates: <code>minimal</code>, <code>navigation</code>, <code>mail</code>, <code>settings</code> and <code>agent</code>. Add
 <code>--desktop</code> for macOS menus and a tray item. <code>new</code> never overwrites an existing
 directory. All but <code>minimal</code> start from <code>navigation_split_view</code>, the Catalog&#39;s
 own sidebar-and-detail shell, with a sidebar you resize by dragging its

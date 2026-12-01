@@ -551,6 +551,18 @@
   a `card_inner_shadow` command whose renderer-independent fallback draws
   nothing.
 
+### Developer tooling and adoption
+
+- Add source-backed `llms.txt`/`llms-full.txt`, checked generation and explicit
+  publication of those files with the documentation artifact.
+- Add focused egui, Iced and Tauri/Electron porting guides and a tested
+  one-panel reducer/state-mapping example; no application-specific logic.
+- Desktop scaffolds use a reviewed immutable Git revision by default, with
+  `--kit-path` retained for local development and required for mobile hosts.
+  CI checks both local and remote-pinned starters outside the checkout.
+- Bundle/release builds and metadata use `--locked`; generate and commit an
+  up-to-date Cargo.lock before packaging.
+
 ## 0.6.0 (2026-11-08; not published to crates.io)
 
 - The website leads with live apps: Relay and Northbound run in the page in one

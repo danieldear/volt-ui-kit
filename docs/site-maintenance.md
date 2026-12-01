@@ -1,5 +1,20 @@
 # Maintaining the documentation website
 
+## Agent-readable source context
+
+The repository-root `llms.txt` and `llms-full.txt` are generated from a fixed
+list of source examples, not a scan of arbitrary project files. Regenerate
+with `python3 scripts/generate_ai_docs.py` after changing those examples and
+verify with `python3 scripts/generate_ai_docs.py --check` (also run by CI).
+Keep generated context and toolkit dependencies on the same reviewed revision.
+The docs staging command explicitly copies these two files to the website
+root; committing them does not deploy Pages or install an assistant plugin.
+
+The porting guides under `docs/porting/` are source guides linked by README,
+not claims that another toolkit's runtime or arbitrary HTML can be embedded.
+
+## Website source
+
 The landing page is `docs/index.html`, written by hand. Its **Browse
 components** link opens `docs/reference/index.html`; **Get started** opens the
 getting-started guide. The component library does not replace the landing page.
