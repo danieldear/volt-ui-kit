@@ -69,14 +69,14 @@ production-ready. **Maps remain an example-level prototype, not a reusable SDK.*
 
 | Tool or artifact | Current status |
 | --- | --- |
-| `cargo volt new` desktop templates | Implemented; generated-source compilation is in CI. A local `--kit-path` checkout is still required in this revision. |
+| `cargo volt new` desktop templates | Implemented; desktop starters default to a pinned Git dependency, with `--kit-path` for local development. CI checks both source modes. Mobile host templates still require `--kit-path`. Commit the generated Cargo.lock. |
 | `cargo volt dev` | Desktop build/restart loop, not incremental code hot reload; mobile uses native build tools. |
 | macOS `.app` bundle/sign/notarize pipeline | Implemented CLI; account credentials and distribution acceptance are maintainer-owned. Authenticated provisioning-profile signer/expiry validation is an open gate: CMS decode alone is not authentication. |
 | Linux installation | Explicit matching `.desktop` launcher/icon registration; not a complete Flatpak/AppImage/repository release pipeline. |
 | Windows installers | No toolkit MSI/MSIX release pipeline. |
 | iOS and Android generators | Experimental reusable hosts/templates; signing, SDKs, permissions and store release are developer-owned. |
 | Web documentation runtime | Shared Rust Catalog via WASM; build and deploy separately. A merged PR does not deploy Pages. |
-| Agent-readable migration/skills support | Track separately from released APIs; unmerged local instructions are not a published SDK capability. |
+| Agent-readable migration/skills support | Source-backed `llms.txt` / `llms-full.txt` and focused porting guides, with freshness checks in CI. These are versioned source context, not an installed Claude/Codex plugin or a promise of stable APIs. |
 
 ## What has actually been verified
 
