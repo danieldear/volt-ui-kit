@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- `video_player(VideoSource)`: an inline video player for YouTube links
+  (YouTube's official embedded player) and direct MP4/WebM/HLS URLs. Volt
+  lays out the slot and draws its poster and "Open video" fallback; the
+  opt-in `native-webview` feature covers it with WKWebView on macOS and
+  WebView2 on Windows, and the iOS host uses WKWebView. Hosts read slots with
+  `Runtime::embeds()`. Linux, Android and the browser host show the fallback.
+- Harden experimental video slots: ancestor-aware clipping, opacity/effect
+  fallbacks, tooltip/modal unmounting, initial clipped sizing and radius
+  updates, bounded native views, validated sources and video-only navigation.
+  Add iOS native-player accessibility ordering and geometry/DOM regressions.
+  YouTube requires a fully visible 200×200 slot and permits one autoplay
+  request per screen; unsupported compositions keep the drawn fallback.
+
 - SDK readiness: mask and redact Password/Secret input kinds consistently,
   preserve native prompt modal scope over drawn sheets, and gate keyboard
   composer submission while busy. Restore drawn sheet radius overrides and

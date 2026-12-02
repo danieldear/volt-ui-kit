@@ -2216,6 +2216,25 @@ c.stroke(VectorPath::ellipse(210., 40., 40., 26.), ColorToken::BaseContent, 2.);
     }
 }
 
+fn video_demo(app: &App) -> El<App> {
+    use volt_ui_kit::declarative::embed::VideoSource;
+    let Ok(source) = VideoSource::parse("https://youtu.be/aqz-KE-bpKQ") else {
+        return muted("Invalid video link").into();
+    };
+    vstack![
+        video_player(source)
+            .key("image-video-player")
+            .title("Big Buck Bunny")
+            .poster(Some(app.image.clone()))
+            .width(480.)
+            .on_open(|app: &mut App, url| {
+                app.last_action = format!("Open {url} (the Catalog opens no browser)");
+            }),
+        muted(app.last_action.clone()).font_size(12.),
+    ]
+    .gap(8., Axis::Vertical)
+    .into()
+}
 fn image_doc(app: &App) -> Doc {
     let fits = line(
         [
@@ -2285,11 +2304,30 @@ fn image_doc(app: &App) -> Doc {
                 r#".clip(Clip::Circle)
 .clip(Clip::Path(diamond))"#,
             ),
+            section(
+                "image-video",
+                "Video",
+                "Experimental video-only embed. Enable native-webview for macOS/Windows; iOS uses WKWebView. YouTube needs a fully visible 200×200 slot. Menus, tooltips and unsupported effects use the fallback; Linux, Android and WASM also show Open video.",
+                video_demo(app),
+                r#"video_player(VideoSource::parse("https://youtu.be/aqz-KE-bpKQ")?)
+    .key("story-video")
+    .title("Big Buck Bunny")
+    .width(480.)
+    .on_open(|app: &mut App, url| app.open_in_browser(url))"#,
+            ),
         ]
         .into_iter()
         .chain(super::motion_showcase::image_sections(app))
         .collect(),
         api: vec![
+            (
+                "video_player(VideoSource)",
+                ".title / .poster / .autoplay / .muted / .looping / .controls / .on_open",
+            ),
+            (
+                "VideoSource::parse(link) / youtube(id) / url(media)",
+                "YouTube links play in its official player; other http(s) URLs as media.",
+            ),
             (
                 "native::load_image(path) / decode_image(bytes)",
                 "Bounded PNG/JPEG decoding.",

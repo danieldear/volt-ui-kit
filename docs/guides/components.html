@@ -473,6 +473,60 @@ reduced motion. Remove them when the work is done.</p>
 <p><code>avatar</code>, <code>avatar_group</code>, <code>alert</code>, <code>skeleton</code>, <code>kbd</code>, <code>breadcrumb</code>,
 <code>pagination</code>, <code>steps</code>, <code>timeline</code>, <code>empty_state</code>, <code>stat</code>, <code>carousel</code> and
 <code>image_view</code> (an image with a fallback).</p>
+<h2 id="video">Video</h2>
+<p><code>video_player</code> is an experimental video-only embed: YouTube&#39;s official embedded player for
+YouTube links (its terms require that player), or a direct MP4, WebM or HLS
+URL. Volt draws the slot, its poster and an &quot;Open video&quot; link. A host with a
+web-view backend covers the slot with a platform web view.</p>
+<div class="reference-code"><div>rust<span>Source</span></div><pre tabindex="0" role="region" aria-label="rust"><code>use volt_ui_kit::declarative::embed::VideoSource;
+use volt_ui_kit::ui::prelude::*;
+struct App { opened: Option&lt;String&gt; }
+let source = VideoSource::parse(&quot;https://www.youtube.com/watch?v=aqz-KE-bpKQ&quot;).unwrap();
+let story: Element&lt;App&gt; = vstack![
+    text(&quot;Markets close higher&quot;).font_size(20.),
+    video_player(source)
+        .key(&quot;story-video&quot;)
+        .title(&quot;Market wrap&quot;)
+        .on_open(|app: &amp;mut App, url| app.opened = Some(url.to_string()))
+        .width(480.),
+].gap(12., Axis::Vertical).into();
+story.build()?;</code></pre></div><p>Playback in the window is opt-in. Enable the <code>native-webview</code> feature to get
+WKWebView on macOS and WebView2 on Windows (through wry). The experimental
+iOS host uses WKWebView. Without the feature, and on Linux, Android and the
+browser host, the slot shows its poster and &quot;Open video&quot;, and <code>on_open</code>
+decides what happens. Opening a browser is up to the application.</p>
+<p>The platform view sits above Volt&#39;s drawing, not inside it, so:</p>
+<ul>
+<li>it unmounts while a Volt menu, tooltip, dialog or other overlay is open
+(the fallback shows instead); returning can restart playback;</li>
+<li>direct media is clipped to the visible part of a rectangular scroll view;
+scrolling out of view unmounts it;</li>
+<li>YouTube requires the whole slot to fit and at least 200 × 200 logical
+points; 480 × 270 is a useful starting size. Only one visible YouTube
+player may request autoplay at a time. Playback remains subject to the
+platform&#39;s autoplay rules;</li>
+<li>opacity, masks, rotation, nonuniform scale and rounded clipping ancestors
+use the drawn fallback instead of incorrectly compositing an opaque rectangle;</li>
+<li>pointer and touch input over it goes to the player, so scrolling a page by
+dragging on the video does not scroll the page;</li>
+<li>native hosts use ephemeral sessions, at most eight simultaneous player
+views, and refuse new windows, downloads and camera/microphone permissions.
+Direct media cannot navigate away; YouTube navigation is restricted to
+HTTPS provider domains. No Rust IPC bridge is exposed.</li>
+</ul>
+<p>This is not an arbitrary WebView API or a complete media SDK: there are no
+ready/error/ended events, seek/pause bindings, DRM, authenticated request
+headers or local-file playback. Codec/HLS support depends on the installed
+platform WebView (Windows also requires the WebView2 runtime). Automated
+geometry, source validation, DOM and host-compilation checks are not proof
+of real playback, VoiceOver/Narrator acceptance or physical-device support.</p>
+<p>Try the native Catalog (network access occurs when the player becomes visible):</p>
+<div class="reference-code"><div>sh<span>Source</span></div><pre tabindex="0" role="region" aria-label="sh"><code>cargo run --release --locked --features native-gpu,native-desktop,native-webview --example catalog -- --page image</code></pre></div><p>Custom hosts read the slots with <code>Runtime::embeds()</code>: each <code>EmbedFrame</code> has
+the slot&#39;s bounds and visible part in logical points, whether to show it, and
+content whose <code>web_load(app_id)</code> says what a web view should load. The host
+must honor visibility and replace the listed <code>fallback_ids</code> in its semantic
+container only after successfully mounting a native player. The iOS host
+inserts WKWebView into its explicit accessibility order.</p>
 <h2 id="charts">Charts</h2>
 <p><code>sparkline</code>, <code>bar_chart</code> and <code>line_chart</code> draw small static charts. The larger
 charts (<code>area_chart</code>, <code>candlestick_chart</code>, <code>donut_chart</code> and
@@ -638,4 +692,4 @@ targets stay where they were. Use <code>.transform(..)</code>, <code>.layout_ani
 <code>.drag_motion(..)</code> when input must follow the animated content. Text morphing
 is a shaped-label crossfade, not arbitrary font-outline deformation.</li>
 </ul>
-</article><div class="guide-source-link"><a href="https://github.com/danieldear/volt-ui-kit/blob/main/docs/components.md">Edit this guide on GitHub ↗</a></div><footer class="reference-footer">Built with Rust. Documented with the source.<a href="https://github.com/danieldear/volt-ui-kit/blob/main/docs/third-party.md">Licenses &amp; credits</a></footer></main><aside class="reference-toc" aria-label="On this page"><p>On this page</p><a href="#runnable-recipes">Runnable recipes</a><a href="#buttons-and-actions">Buttons and actions</a><a href="#floating-actions-and-bottom-sheets">Floating actions and bottom sheets</a><a href="#radial-instruments">Radial instruments</a><a href="#rich-text">Rich text</a><a href="#navigation-and-tabs">Navigation and tabs</a><a href="#typed-navigation-and-web-links">Typed navigation and web links</a><a href="#navigation-bars">Navigation bars</a><a href="#motion-and-effects">Motion and effects</a><a href="#customizing-component-spacing">Customizing component spacing</a><a href="#fields-value-controls-and-dialogs">Fields, value controls and dialogs</a><a href="#forms">Forms</a><a href="#menus-and-overlays">Menus and overlays</a><a href="#large-lists">Large lists</a><a href="#tables-trees-and-split-panes">Tables, trees and split panes</a><a href="#progress-and-loading">Progress and loading</a><a href="#display">Display</a><a href="#charts">Charts</a><a href="#readings-ranges-and-timelines">Readings, ranges and timelines</a><a href="#icons">Icons</a><a href="#hierarchy-charts">Hierarchy charts</a><a href="#known-limits">Known limits</a><div class="toc-note">Prose stays static. The Catalog declarations render live in WASM. Native-only OS services require the native app.</div></aside></div></body></html>
+</article><div class="guide-source-link"><a href="https://github.com/danieldear/volt-ui-kit/blob/main/docs/components.md">Edit this guide on GitHub ↗</a></div><footer class="reference-footer">Built with Rust. Documented with the source.<a href="https://github.com/danieldear/volt-ui-kit/blob/main/docs/third-party.md">Licenses &amp; credits</a></footer></main><aside class="reference-toc" aria-label="On this page"><p>On this page</p><a href="#runnable-recipes">Runnable recipes</a><a href="#buttons-and-actions">Buttons and actions</a><a href="#floating-actions-and-bottom-sheets">Floating actions and bottom sheets</a><a href="#radial-instruments">Radial instruments</a><a href="#rich-text">Rich text</a><a href="#navigation-and-tabs">Navigation and tabs</a><a href="#typed-navigation-and-web-links">Typed navigation and web links</a><a href="#navigation-bars">Navigation bars</a><a href="#motion-and-effects">Motion and effects</a><a href="#customizing-component-spacing">Customizing component spacing</a><a href="#fields-value-controls-and-dialogs">Fields, value controls and dialogs</a><a href="#forms">Forms</a><a href="#menus-and-overlays">Menus and overlays</a><a href="#large-lists">Large lists</a><a href="#tables-trees-and-split-panes">Tables, trees and split panes</a><a href="#progress-and-loading">Progress and loading</a><a href="#display">Display</a><a href="#video">Video</a><a href="#charts">Charts</a><a href="#readings-ranges-and-timelines">Readings, ranges and timelines</a><a href="#icons">Icons</a><a href="#hierarchy-charts">Hierarchy charts</a><a href="#known-limits">Known limits</a><div class="toc-note">Prose stays static. The Catalog declarations render live in WASM. Native-only OS services require the native app.</div></aside></div></body></html>

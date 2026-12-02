@@ -388,6 +388,7 @@ pub struct LayoutBox {
     pub(super) text_paint: Option<super::motion_text::TextPaint>,
     pub(crate) frames: Option<crate::graphics::CanvasFrames>,
     pub(crate) live: Option<crate::graphics::CanvasLive>,
+    pub(crate) embed: Option<super::embed::Embed>,
     pub scroll_max: [f32; 2],
     pub scroll_offset: [f32; 2],
     pub scroll: Option<super::Scroll>,
@@ -2102,6 +2103,114 @@ impl Runtime {
             .filter(|b| b.layout_visible && b.enabled)
             .filter(|b| b.effects.drag_motion.is_some_and(|m| m.moves_sideways()))
             .map(|b| b.clip.bounds())
+            .collect()
+    }
+    /// Embed slots (such as [`video_player`](crate::ui::video_player)) after
+    /// the latest layout, in paint order, in logical points. A host places a
+    /// platform view over each visible one and hides or removes the rest;
+    /// see [`embed`](super::embed).
+    pub fn embeds(&self) -> Vec<super::embed::EmbedFrame> {
+        if !self.boxes.iter().any(|b| b.embed.is_some()) {
+            return Vec::new();
+        }
+        #[cfg(feature = "rust-ui")]
+        let covered = self.overlay_active() || !self.overlays.visible_tooltips.is_empty();
+        #[cfg(not(feature = "rust-ui"))]
+        let covered = false;
+        let scale = if self.scale > 0. { self.scale } else { 1. };
+        let theme = self.input_theme.borrow();
+        let motion = self.motion.borrow();
+        let mut ancestors: Vec<(usize, f32, bool)> = Vec::new();
+        let mut autoplay_claimed = false;
+        self.boxes
+            .iter()
+            .enumerate()
+            .filter_map(|(index, b)| {
+                while ancestors
+                    .last()
+                    .is_some_and(|(depth, _, _)| *depth >= b.depth)
+                {
+                    ancestors.pop();
+                }
+                let (parent_opacity, parent_blocked) = ancestors
+                    .last()
+                    .map_or((1., false), |(_, opacity, blocked)| (*opacity, *blocked));
+                let target = visual_target(b, self.state_for_box(b), &theme, scale).opacity;
+                let opacity =
+                    parent_opacity * motion.embed_opacity(b, target) * b.ext.pulse.unwrap_or(1.);
+                let radii = b.radii(scale);
+                let blocked = parent_blocked
+                    || b.ext.masked
+                    || b.ext.mask.is_some()
+                    || b.effects.blend != crate::graphics::BlendMode::Normal
+                    || b.effects.inert
+                    || !b.enabled
+                    || (b.embed.is_some() && radii.iter().any(|r| *r != radii[0]))
+                    || b.content_clip.as_ref().is_some_and(|clip| match clip {
+                        ClipRegion::Rounded { radii, .. } => {
+                            if b.embed.is_some() {
+                                radii.iter().any(|r| *r != radii[0])
+                            } else {
+                                radii.iter().any(|r| *r > 0.)
+                            }
+                        }
+                        _ => true,
+                    });
+                ancestors.push((b.depth, opacity, blocked));
+                let mut content = b.embed.clone()?;
+                let transform = self.world_transform(b);
+                let bounds = transform.bounds(b.bounds.bounds());
+                let visible_bounds = self
+                    .clipped_world_bounds(b)
+                    .map_or([bounds[0], bounds[1], 0., 0.], |r| r.bounds());
+                // Native rectangles cannot reproduce rotations, skew, masks
+                // or group alpha. Leave the correctly painted fallback there.
+                let axis_aligned = transform.0[1].abs() < 1e-8
+                    && transform.0[2].abs() < 1e-8
+                    && transform.0[0] > 0.
+                    && (transform.0[0] - transform.0[3]).abs() < 1e-8;
+                let mut visible = !covered
+                    && !blocked
+                    && opacity >= 0.9999
+                    && axis_aligned
+                    && !b.departing
+                    && visible_bounds[2] >= 1.
+                    && visible_bounds[3] >= 1.;
+                if let super::embed::Embed::Video {
+                    source: super::embed::VideoSource::YouTube { .. },
+                    options,
+                } = &mut content
+                {
+                    // A clipped OS WebView changes the player's viewport. Use
+                    // the fallback until the full compliant viewport fits;
+                    // this also exceeds YouTube's >half-visible autoplay gate.
+                    let full = bounds
+                        .iter()
+                        .zip(visible_bounds.iter())
+                        .all(|(a, b)| (a - b).abs() < 0.01);
+                    visible &= full && bounds[2] / scale >= 200. && bounds[3] / scale >= 200.;
+                    if options.autoplay && visible {
+                        options.autoplay = !autoplay_claimed;
+                        autoplay_claimed = true;
+                    }
+                }
+                Some(super::embed::EmbedFrame {
+                    id: b.id.clone(),
+                    fallback_ids: std::iter::once(b.id.clone())
+                        .chain(
+                            self.boxes[index + 1..]
+                                .iter()
+                                .take_while(|child| child.depth > b.depth)
+                                .map(|child| child.id.clone()),
+                        )
+                        .collect(),
+                    content,
+                    bounds: bounds.map(|v| v / scale),
+                    visible_bounds: visible_bounds.map(|v| v / scale),
+                    radius: radii[0] * transform.0[0].abs() as f32 / scale,
+                    visible,
+                })
+            })
             .collect()
     }
     /// How far a dragged element (`drag_motion`) sits from its place right
@@ -6494,6 +6603,7 @@ fn place(
         text_paint: None,
         frames: n.surface.frames.clone(),
         live: n.surface.live.clone(),
+        embed: n.surface.embed.clone(),
         scroll_max: [0.; 2],
         scroll_offset: [0.; 2],
         scroll: n.surface.scroll,

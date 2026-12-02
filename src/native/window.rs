@@ -570,6 +570,11 @@ fn run_host<C: 'static>(
         gpu_retry: GpuRetry::default(),
         #[cfg(all(feature = "native-gpu", target_os = "macos"))]
         material: None,
+        #[cfg(all(
+            feature = "native-webview",
+            any(target_os = "macos", target_os = "windows")
+        ))]
+        webviews: None,
         #[cfg(all(feature = "native-gpu", target_os = "macos"))]
         compositor_blur_active: false,
         window: None,
@@ -715,6 +720,12 @@ struct App<C> {
     material: Option<super::macos_material::WindowMaterial>,
     #[cfg(all(feature = "native-gpu", target_os = "macos"))]
     compositor_blur_active: bool,
+    /// Platform web views over embed slots; dropped before the window.
+    #[cfg(all(
+        feature = "native-webview",
+        any(target_os = "macos", target_os = "windows")
+    ))]
+    webviews: Option<super::webview::WebViews>,
     window: Option<Arc<Window>>,
     surface: Option<Surface<Arc<Window>, Arc<Window>>>,
     surface_size: Option<[u32; 2]>,
@@ -939,6 +950,22 @@ impl<C: 'static> App<C> {
         self.runtime.settle_animations();
         self.animation_clock.reset();
     }
+    /// Match platform web views to the embed slots of the latest layout.
+    #[cfg(all(
+        feature = "native-webview",
+        any(target_os = "macos", target_os = "windows")
+    ))]
+    fn sync_webviews(&mut self) {
+        let Some(window) = &self.window else { return };
+        let frames = self.runtime.embeds();
+        if frames.is_empty() && self.webviews.is_none() {
+            return;
+        }
+        let app_id = self.extensions.app_id.clone().unwrap_or_default();
+        self.webviews
+            .get_or_insert_with(|| super::webview::WebViews::new(app_id))
+            .sync(window, &frames);
+    }
     fn layout(&mut self) -> Result<(), String> {
         let Some(w) = &self.window else { return Ok(()) };
         let size = w.inner_size();
@@ -978,6 +1005,11 @@ impl<C: 'static> App<C> {
         if let Some([x, y]) = self.pointer {
             self.runtime.pointer_move(x, y);
         }
+        #[cfg(all(
+            feature = "native-webview",
+            any(target_os = "macos", target_os = "windows")
+        ))]
+        self.sync_webviews();
         self.sync_ime();
         // Viewport/resize changes can alter the visible virtual window too, not
         // just wheel input. Bound this corrective recomposition to one per layout.
@@ -2653,6 +2685,13 @@ impl<C: 'static> ApplicationHandler<HostEvent> for App<C> {
         #[cfg(all(feature = "native-gpu", target_os = "macos"))]
         {
             self.material = None;
+        }
+        #[cfg(all(
+            feature = "native-webview",
+            any(target_os = "macos", target_os = "windows")
+        ))]
+        {
+            self.webviews = None;
         }
         self.surface = None;
         self.surface_size = None;

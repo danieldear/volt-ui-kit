@@ -32,6 +32,11 @@ mod macos_chrome;
 mod macos_material;
 pub mod notifications;
 pub mod text_menu;
+#[cfg(all(
+    feature = "native-webview",
+    any(target_os = "macos", target_os = "windows")
+))]
+mod webview;
 pub(crate) use crate::rendering::raster;
 pub mod system;
 #[cfg(feature = "native-gpu")]

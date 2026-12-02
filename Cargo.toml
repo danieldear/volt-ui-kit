@@ -28,6 +28,11 @@ native-desktop = ["native", "dep:zbus", "dep:futures-lite", "dep:async-io", "dep
 native-notifications = ["native", "dep:zbus", "dep:futures-lite", "dep:async-io", "dep:objc2-user-notifications", "dep:block2", "objc2-foundation?/NSBundle", "objc2-foundation?/NSURL"]
 dev-tools = ["dep:serde_json"]
 native-gpu = ["native", "rendering-gpu"]
+# Platform web views placed over embed slots such as `ui::video_player`
+# (WKWebView on macOS, WebView2 on Windows, through wry). Off by default and
+# adds nothing unless enabled; hosts without a backend keep the slot's
+# built-in "Open video" fallback.
+native-webview = ["native", "dep:wry"]
 
 [dependencies]
 unicode-width = "0.2"
@@ -56,6 +61,8 @@ cosmic-text = { version = "0.19.0", optional = true }
 [target.'cfg(target_os = "ios")'.dependencies]
 wgpu = { version = "=30.0.1", optional = true, default-features = false, features = ["std", "wgsl", "metal"] }
 [target.'cfg(target_os = "macos")'.dependencies]
+# Opt-in embedded web views (`native-webview`); not compiled by default.
+wry = { version = "=0.57.4", default-features = false, optional = true }
 # Safe local-volume metadata queries for opt-in checked Trash; already locked transitively.
 rustix = { version = "=1.1.6", default-features = false, features = ["std", "fs"], optional = true }
 # Narrow, independent modern local-notification adapter; no delegate/actions/locations.
@@ -68,6 +75,7 @@ muda = { version = "=0.19.3", default-features = false, optional = true }
 tray-icon = { version = "=0.24.2", default-features = false, optional = true }
 wgpu = { version = "=30.0.1", optional = true, default-features = false, features = ["std", "wgsl", "metal"] }
 [target.'cfg(target_os = "windows")'.dependencies]
+wry = { version = "=0.57.4", default-features = false, optional = true }
 wgpu = { version = "=30.0.1", optional = true, default-features = false, features = ["std", "wgsl", "dx12"] }
 [target.'cfg(target_os = "linux")'.dependencies]
 # Shared Rust D-Bus stack already locked through accessibility; no GTK/WebView.

@@ -612,6 +612,75 @@ reduced motion. Remove them when the work is done.
 `pagination`, `steps`, `timeline`, `empty_state`, `stat`, `carousel` and
 `image_view` (an image with a fallback).
 
+## Video
+
+`video_player` is an experimental video-only embed: YouTube's official embedded player for
+YouTube links (its terms require that player), or a direct MP4, WebM or HLS
+URL. Volt draws the slot, its poster and an "Open video" link. A host with a
+web-view backend covers the slot with a platform web view.
+
+```rust
+use volt_ui_kit::declarative::embed::VideoSource;
+use volt_ui_kit::ui::prelude::*;
+struct App { opened: Option<String> }
+let source = VideoSource::parse("https://www.youtube.com/watch?v=aqz-KE-bpKQ").unwrap();
+let story: Element<App> = vstack![
+    text("Markets close higher").font_size(20.),
+    video_player(source)
+        .key("story-video")
+        .title("Market wrap")
+        .on_open(|app: &mut App, url| app.opened = Some(url.to_string()))
+        .width(480.),
+].gap(12., Axis::Vertical).into();
+story.build()?;
+# Ok::<(), volt_ui_kit::declarative::DocumentError>(())
+```
+
+Playback in the window is opt-in. Enable the `native-webview` feature to get
+WKWebView on macOS and WebView2 on Windows (through wry). The experimental
+iOS host uses WKWebView. Without the feature, and on Linux, Android and the
+browser host, the slot shows its poster and "Open video", and `on_open`
+decides what happens. Opening a browser is up to the application.
+
+The platform view sits above Volt's drawing, not inside it, so:
+
+- it unmounts while a Volt menu, tooltip, dialog or other overlay is open
+  (the fallback shows instead); returning can restart playback;
+- direct media is clipped to the visible part of a rectangular scroll view;
+  scrolling out of view unmounts it;
+- YouTube requires the whole slot to fit and at least 200 × 200 logical
+  points; 480 × 270 is a useful starting size. Only one visible YouTube
+  player may request autoplay at a time. Playback remains subject to the
+  platform's autoplay rules;
+- opacity, masks, rotation, nonuniform scale and rounded clipping ancestors
+  use the drawn fallback instead of incorrectly compositing an opaque rectangle;
+- pointer and touch input over it goes to the player, so scrolling a page by
+  dragging on the video does not scroll the page;
+- native hosts use ephemeral sessions, at most eight simultaneous player
+  views, and refuse new windows, downloads and camera/microphone permissions.
+  Direct media cannot navigate away; YouTube navigation is restricted to
+  HTTPS provider domains. No Rust IPC bridge is exposed.
+
+This is not an arbitrary WebView API or a complete media SDK: there are no
+ready/error/ended events, seek/pause bindings, DRM, authenticated request
+headers or local-file playback. Codec/HLS support depends on the installed
+platform WebView (Windows also requires the WebView2 runtime). Automated
+geometry, source validation, DOM and host-compilation checks are not proof
+of real playback, VoiceOver/Narrator acceptance or physical-device support.
+
+Try the native Catalog (network access occurs when the player becomes visible):
+
+```sh
+cargo run --release --locked --features native-gpu,native-desktop,native-webview --example catalog -- --page image
+```
+
+Custom hosts read the slots with `Runtime::embeds()`: each `EmbedFrame` has
+the slot's bounds and visible part in logical points, whether to show it, and
+content whose `web_load(app_id)` says what a web view should load. The host
+must honor visibility and replace the listed `fallback_ids` in its semantic
+container only after successfully mounting a native player. The iOS host
+inserts WKWebView into its explicit accessibility order.
+
 ## Charts
 
 `sparkline`, `bar_chart` and `line_chart` draw small static charts. The larger

@@ -456,6 +456,7 @@ mod dates;
 mod dialogs;
 mod disclosure;
 mod display;
+pub use media::{video_player, VideoPlayer};
 mod rich_text;
 pub use charts::{
     area_chart, candlestick_chart, donut_chart, line_plot, nice_ticks, range_chart, short_number,
@@ -1477,6 +1478,8 @@ modifiers!(Button, [0.node], [0.auto_id]);
 modifiers!(Checkable, [0.node], [0.auto_id]);
 modifiers!(Container, [0.node], [0.auto_id]);
 modifiers!(Stack, [0.node], [0.auto_id]);
+// After `modifiers!`, which it uses.
+mod media;
 
 /// Retained vector commands; the closure executes during composition, not per frame.
 pub fn canvas<C>(draw: impl FnOnce(&mut Canvas)) -> Element<C> {
@@ -2199,8 +2202,8 @@ pub mod prelude {
         accordion, alert, avatar, avatar_group, bar_chart, bottom_sheet, breadcrumb, carousel,
         collapsible, command, command_palette, drawer, empty_state, fab, gauge, hover_card,
         image_view, kbd, knob, line_chart, pagination, skeleton, skeleton_text, sparkline, stat,
-        steps, timeline, toaster, CommandPaletteState, DrawerSide, Presence, Severity,
-        TimelineItem, Toast, ToastPosition,
+        steps, timeline, toaster, video_player, CommandPaletteState, DrawerSide, Presence,
+        Severity, TimelineItem, Toast, ToastPosition,
     };
     pub use super::{action_dock, dock_action, dock_search, ActionDock, DockAction, DockSearch};
     pub use super::{action_sheet, alert_dialog, prompt_action, Prompt, PromptAction};
