@@ -59,7 +59,7 @@ cosmic-text = { version = "0.19.0", optional = true }
 
 # One native compute backend per platform; iOS opts in through `mobile`.
 [target.'cfg(target_os = "ios")'.dependencies]
-wgpu = { version = "=30.0.1", optional = true, default-features = false, features = ["std", "wgsl", "metal"] }
+wgpu = { version = "=30.0.2", optional = true, default-features = false, features = ["std", "wgsl", "metal"] }
 [target.'cfg(target_os = "macos")'.dependencies]
 # Opt-in embedded web views (`native-webview`); not compiled by default.
 wry = { version = "=0.57.4", default-features = false, optional = true }
@@ -73,7 +73,7 @@ objc2-foundation = { version = "=0.3.2", default-features = false, features = ["
 objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSApplication", "NSWindow", "NSScreen", "NSView", "NSResponder", "NSToolbar", "NSButton", "NSControl", "NSVisualEffectView", "NSGraphics", "NSWorkspace", "NSAccessibility", "NSText", "NSTextView", "NSMenu", "NSMenuItem", "NSEvent"], optional = true }
 muda = { version = "=0.19.3", default-features = false, optional = true }
 tray-icon = { version = "=0.24.2", default-features = false, optional = true }
-wgpu = { version = "=30.0.1", optional = true, default-features = false, features = ["std", "wgsl", "metal"] }
+wgpu = { version = "=30.0.2", optional = true, default-features = false, features = ["std", "wgsl", "metal"] }
 [target.'cfg(target_os = "windows")'.dependencies]
 wry = { version = "=0.57.4", default-features = false, optional = true }
 wgpu = { version = "=30.0.1", optional = true, default-features = false, features = ["std", "wgsl", "dx12"] }
