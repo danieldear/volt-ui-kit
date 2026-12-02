@@ -11,6 +11,7 @@
 //! | `native-gpu` | GPU drawing with Vello (implies `native`) |
 //! | `native-desktop` | macOS integrations; Linux portal dialogs, file actions, notifications, checked Trash and supported tray hosts |
 //! | `native-notifications` | macOS local / Linux immediate notifications |
+//! | `native-webview` | Inline video players in platform web views (macOS WKWebView, Windows WebView2) |
 //! | `rust-ui` | The `ui` builders without a window, for custom hosts |
 //! | `declarative` | The validated tree, runtime and optional JSON frontend |
 //! | `dev-tools` | The `cargo volt` command |

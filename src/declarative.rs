@@ -421,6 +421,7 @@ mod tests {
 
 pub(crate) mod document;
 pub(crate) mod effects;
+pub mod embed;
 pub(crate) mod extras;
 pub use extras::{
     BorderStyle, Cursor, Gradient, GridColumns, Justify, NavigationBar, Prompt, PromptButton,

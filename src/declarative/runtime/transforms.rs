@@ -111,33 +111,30 @@ impl Runtime {
     }
     /// Conservative world-space visibility, including ancestor clipping. This
     /// controls frame scheduling, not glyph/shape antialiasing.
-    pub(super) fn motion_visible(&self, b: &LayoutBox) -> bool {
+    pub(super) fn clipped_world_bounds(&self, b: &LayoutBox) -> Option<Rect> {
+        let [w, h, _] = self.last_viewport?;
+        let viewport = Rect::new(0., 0., w, h)?;
         if !self.has_transforms || !self.transform_index.affected(&b.id) {
-            return b.layout_visible;
+            if !b.layout_visible {
+                return None;
+            }
+            return intersection(b.bounds, b.clip).and_then(|r| intersection(r, viewport));
         }
-        let Some([w, h, _]) = self.last_viewport else {
-            return false;
-        };
         let path = self.transform_path(b);
         let matrix = path.last().map_or(Affine2D::IDENTITY, |(_, m)| *m);
         let bounds = matrix.bounds(b.bounds.bounds());
-        let Some(mut visible) = Rect::new(bounds[0], bounds[1], bounds[2], bounds[3])
-            .and_then(|r| intersection(r, Rect::new(0., 0., w, h).unwrap()))
-        else {
-            return false;
-        };
+        let mut visible = Rect::new(bounds[0], bounds[1], bounds[2], bounds[3])
+            .and_then(|r| intersection(r, viewport))?;
         let mut parent = Affine2D::IDENTITY;
         for (i, matrix) in path {
             let r = parent.bounds(self.boxes[i].ancestor_clip.bounds());
-            let Some(next) =
-                Rect::new(r[0], r[1], r[2], r[3]).and_then(|r| intersection(visible, r))
-            else {
-                return false;
-            };
-            visible = next;
+            visible = Rect::new(r[0], r[1], r[2], r[3]).and_then(|r| intersection(visible, r))?;
             parent = matrix;
         }
-        true
+        Some(visible)
+    }
+    pub(super) fn motion_visible(&self, b: &LayoutBox) -> bool {
+        self.clipped_world_bounds(b).is_some()
     }
     #[cfg(feature = "rust-ui")]
     pub(super) fn refresh_motion_visibility(&mut self) {

@@ -262,6 +262,11 @@ impl Motion {
             })
             * self.mounts.get(&b.id).map_or(1., |f| f.value(self.now))
     }
+    /// Conservative native-view visibility. During fades use the drawn
+    /// fallback, rather than exposing an opaque OS view above the renderer.
+    pub(crate) fn embed_opacity(&self, b: &LayoutBox, target: f32) -> f32 {
+        target.min(self.sampled_opacity(b)) * self.timeline_pose(&b.id).opacity
+    }
     pub fn reconcile(&mut self, boxes: &[LayoutBox]) {
         self.reconcile_gestures(boxes);
         self.reconcile_timelines(boxes);

@@ -3,6 +3,7 @@ import UIKit
 import Metal
 import QuartzCore
 import CoreText
+import WebKit
 
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {}
@@ -356,9 +357,58 @@ private struct ScrollInfo: Decodable {
     /// Inside something that drags, such as a sheet.
     let inDraggable: Bool?
 }
+/// A Volt embed slot (a video player): the slot and its unclipped part, in
+/// points, and the page or URL its web view loads.
+private struct EmbedInfo: Decodable {
+    let id: String; let bounds: [CGFloat]; let frame: [CGFloat]; let radius: CGFloat?; let visible: Bool
+    let load: EmbedLoad
+    let fallbackIds: [String]?
+}
+private struct EmbedLoad: Decodable, Equatable { let url: String?; let referrer: String?; let html: String? }
+/// One embed's web view, inside a view that clips it to the visible part.
+private final class EmbedHolder {
+    let clip = UIView()
+    let web: WKWebView
+    let load: EmbedLoad
+    let policy: EmbedPolicy
+    init(web: WKWebView, load: EmbedLoad, policy: EmbedPolicy) { self.web = web; self.load = load; self.policy = policy }
+}
+/// Keeps an embedded player on its own pages: links that leave them and new
+/// windows are refused, as on the desktop.
+private final class EmbedPolicy: NSObject, WKNavigationDelegate, WKUIDelegate {
+    static let hosts = ["youtube.com", "youtube-nocookie.com", "googlevideo.com", "ytimg.com", "google.com", "gstatic.com"]
+    let youtube: Bool
+    init(youtube: Bool) { self.youtube = youtube }
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        guard let url = action.request.url else { decisionHandler(.cancel); return }
+        guard action.targetFrame != nil, !action.shouldPerformDownload else { decisionHandler(.cancel); return }
+        switch url.scheme?.lowercased() {
+        case "about":
+            decisionHandler(["about:blank", "about:srcdoc"].contains(url.absoluteString) ? .allow : .cancel)
+        case "https":
+            let host = url.host?.lowercased() ?? ""
+            let allowed = Self.hosts.contains { host == $0 || host.hasSuffix("." + $0) }
+            decisionHandler(youtube && allowed && url.user == nil && url.password == nil ? .allow : .cancel)
+        default:
+            decisionHandler(.cancel)
+        }
+    }
+    func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+                 initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType,
+                 decisionHandler: @escaping (WKPermissionDecision) -> Void) { decisionHandler(.deny) }
+    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse,
+                 decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+        // Refuse download responses even if the initial action wasn't marked
+        // as a download (for example a Content-Disposition redirect).
+        let attachment = (response.response as? HTTPURLResponse)?
+            .value(forHTTPHeaderField: "Content-Disposition")?.lowercased().hasPrefix("attachment") == true
+        decisionHandler(response.canShowMIMEType && !attachment ? .allow : .cancel)
+    }
+}
 private struct Snapshot: Decodable {
     let nodes: [Node]; let dark: Bool; let frames: UInt64; let backend: String; let animating: Bool?
-    let scrollViews: [ScrollInfo]?; let navigation: NavInfo?; let tabs: TabsInfo?
+    let scrollViews: [ScrollInfo]?; let embeds: [EmbedInfo]?; let navigation: NavInfo?; let tabs: TabsInfo?
     /// A dialog or sheet is open: it covers the bars.
     let modal: Bool?
     /// Long presses that opened a menu, counted.
@@ -496,6 +546,8 @@ final class VoltCanvas: UIView, UITextFieldDelegate, UITextViewDelegate, UIScrol
     /// The root, for the tab bar.
     weak var root: VoltRootController?
     private var scrollers: [String: NativeScroll] = [:]
+    /// Web views over Volt's video players, by slot id.
+    private var embeds: [String: EmbedHolder] = [:]
     /// Scroll views of pages left behind, kept (with their offsets) so a page
     /// coming back gets the same one and UIKit's large title stays right.
     private var parkedScrollers: [String: NativeScroll] = [:]
@@ -675,6 +727,7 @@ final class VoltCanvas: UIView, UITextFieldDelegate, UITextViewDelegate, UIScrol
         _ = volt_set_wake(handle, wakeCanvas)
         send(["op": "host", "native_scrolling": true, "native_navigation": navigation != nil,
               "native_controls": true])
+        if let id = Bundle.main.bundleIdentifier { send(["op": "identity", "app_id": id]) }
         sendAppearance()
     }
     override func layoutSubviews() {
@@ -794,8 +847,12 @@ final class VoltCanvas: UIView, UITextFieldDelegate, UITextViewDelegate, UIScrol
                          accent: color(snapshot.accent))
         displayLink?.isPaused = (!(snapshot.animating ?? false) && !framePending) || suspended
         syncScrollViews(snapshot.scrollViews ?? [])
+        syncEmbeds(snapshot.embeds ?? [])
         updateTopFade()
         var elements: [Any] = []
+        let activeEmbeds = (snapshot.embeds ?? []).filter { $0.visible && embeds[$0.id] != nil }
+        let fallbackIds = Set(activeEmbeds.flatMap { $0.fallbackIds ?? [$0.id, $0.id + "-open"] })
+        var listedEmbeds = Set<String>()
         // Scroll is handled by the container's accessibilityScroll override.
         // A full-viewport leaf proxy here would occlude its real editable child
         // in accessibility hit-testing even though that child is visible.
@@ -806,6 +863,10 @@ final class VoltCanvas: UIView, UITextFieldDelegate, UITextViewDelegate, UIScrol
             }
         }
         for node in nodes where !node.label.isEmpty && node.kind != "scroll" && node.kind != "switch" && node.kind != "slider" && node.kind != "search" {
+            if let info = activeEmbeds.first(where: { $0.id == node.id }), let held = embeds[info.id] {
+                elements.append(held.web); listedEmbeds.insert(info.id); continue
+            }
+            if fallbackIds.contains(node.id) { continue }
             let rect = node.visibleRect.intersection(bounds)
             guard !rect.isNull, rect.width > 1, rect.height > 1 else { continue }
             if node.id == editingId { elements.append(editor); continue }
@@ -827,6 +888,9 @@ final class VoltCanvas: UIView, UITextFieldDelegate, UITextViewDelegate, UIScrol
                 }
             }
             elements.append(proxy)
+        }
+        for info in activeEmbeds where !listedEmbeds.contains(info.id) {
+            if let held = embeds[info.id] { elements.append(held.web) }
         }
         // An invisible, read-only diagnostic for automated acceptance; no timer.
         let p = proof ?? Proxy(accessibilityContainer: self)
@@ -1159,6 +1223,73 @@ final class VoltCanvas: UIView, UITextFieldDelegate, UITextViewDelegate, UIScrol
     @objc private func pulledToRefresh(_ control: UIRefreshControl) {
         guard let s = control.superview as? NativeScroll else { return }
         send(["op": "refresh", "id": s.nodeId])
+    }
+    /// Cover each visible Volt video player with a web view. A view is made
+    /// the first time its slot shows, and unmounted while covered or hidden
+    /// so invisible players do not keep playing behind Volt content.
+    private func syncEmbeds(_ infos: [EmbedInfo]) {
+        var seen = Set<String>()
+        for info in infos where info.bounds.count == 4 && info.frame.count == 4 {
+            seen.insert(info.id)
+            if !info.visible { removeEmbed(info.id); continue }
+            if let held = embeds[info.id], held.load != info.load {
+                removeEmbed(info.id)
+            }
+            if embeds[info.id] == nil {
+                guard embeds.count < 8 else { continue }
+                embeds[info.id] = makeEmbed(info)
+            }
+            guard let held = embeds[info.id] else { continue }
+            let frame = CGRect(x: info.frame[0], y: info.frame[1], width: info.frame[2], height: info.frame[3])
+            if held.clip.frame != frame { held.clip.frame = frame }
+            let inner = CGRect(x: info.bounds[0] - info.frame[0], y: info.bounds[1] - info.frame[1],
+                               width: info.bounds[2], height: info.bounds[3])
+            if held.web.frame != inner { held.web.frame = inner }
+            held.web.layer.cornerRadius = info.radius ?? 0
+            if held.clip.isHidden == info.visible { held.clip.isHidden = !info.visible }
+        }
+        for id in Array(embeds.keys) where !seen.contains(id) {
+            removeEmbed(id)
+        }
+    }
+    private func removeEmbed(_ id: String) {
+        guard let held = embeds.removeValue(forKey: id) else { return }
+        held.web.pauseAllMediaPlayback(completionHandler: {})
+        held.web.stopLoading()
+        held.web.navigationDelegate = nil
+        held.web.uiDelegate = nil
+        held.clip.removeFromSuperview()
+    }
+    private func makeEmbed(_ info: EmbedInfo) -> EmbedHolder {
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        config.allowsInlineMediaPlayback = true
+        // The page's own autoplay setting decides; muted autoplay needs this.
+        config.mediaTypesRequiringUserActionForPlayback = []
+        let web = WKWebView(frame: .zero, configuration: config)
+        web.isOpaque = false
+        web.backgroundColor = .black
+        web.scrollView.isScrollEnabled = false
+        web.allowsLinkPreview = false
+        web.layer.cornerRadius = info.radius ?? 0
+        web.layer.masksToBounds = true
+        let policy = EmbedPolicy(youtube: info.load.url != nil)
+        web.navigationDelegate = policy
+        web.uiDelegate = policy
+        let held = EmbedHolder(web: web, load: info.load, policy: policy)
+        held.clip.clipsToBounds = true
+        held.clip.addSubview(web)
+        // Above the canvas and its scroll proxies, below the bar fade.
+        if topFade.superview === self { insertSubview(held.clip, belowSubview: topFade) } else { addSubview(held.clip) }
+        if let url = info.load.url.flatMap(URL.init(string:)) {
+            var request = URLRequest(url: url)
+            // YouTube's player refuses to play without a referrer.
+            if let referrer = info.load.referrer { request.setValue(referrer, forHTTPHeaderField: "Referer") }
+            web.load(request)
+        } else if let html = info.load.html {
+            web.loadHTMLString(html, baseURL: nil)
+        }
+        return held
     }
     private func makeScroller(_ id: String) -> NativeScroll {
         let s = NativeScroll()

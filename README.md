@@ -175,6 +175,7 @@ keeps native traffic lights. See [window controls and Linux diagnostics](docs/wi
 | `native-gpu` | GPU drawing with Vello (implies `native`) |
 | `native-desktop` | macOS integrations; Linux portals, notifications, checked Trash and supported tray hosts |
 | `native-notifications` | macOS local / Linux immediate notifications |
+| `native-webview` | Experimental macOS/Windows video-only embeds; other hosts keep the drawn fallback ([limits](docs/components.md#video)) |
 | `rust-ui` / `declarative` | The builders and runtime without a window, for custom hosts |
 | `dev-tools` | The `cargo volt` command |
 | `rendering` / `rendering-gpu` | Shared drawing adapters without desktop window/clipboard integration |

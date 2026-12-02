@@ -43,11 +43,18 @@ production-ready. **Maps remain an example-level prototype, not a reusable SDK.*
 | Multi-window application orchestration | — | — | — | — | — | — |
 | Reusable map/provider API or map-editing component | — | — | — | — | — | — |
 | Provider maps, search/routes in the Maps example | P | P | P | P / free-vector subset | — | — |
+| Inline video player (`video_player`) | E / WKWebView, `native-webview` | E / WebView2, `native-webview` | — / Open video fallback | — / Open video fallback | E / WKWebView | — / Open video fallback |
 | Arbitrary embedded native views / webviews | — | — | — | — | — | — |
 | Secure storage and device-owner authentication | I / separate security crate | — | — | — | — | — |
 | Sign in with Apple client adapter | I / separate security crate | — | — | — | — | — |
 
 ### Platform-specific limits
+
+- Inline video is experimental and video-only, not a general WebView or
+  media-control API. Windows requires WebView2; Linux, Android and WASM
+  retain the drawn fallback. Unsupported compositing uses that fallback.
+  Host compilation and geometry tests do not establish real playback or
+  assistive-technology acceptance. See [video limits](components.md#video).
 
 - Linux blur is negotiated with the compositor. Request success is not proof
   of a visible effect. X11 transparency depends on a compositing manager; an

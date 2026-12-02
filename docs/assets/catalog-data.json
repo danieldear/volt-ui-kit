@@ -1950,6 +1950,14 @@
   {
     "api": [
       [
+        "video_player(VideoSource)",
+        ".title / .poster / .autoplay / .muted / .looping / .controls / .on_open"
+      ],
+      [
+        "VideoSource::parse(link) / youtube(id) / url(media)",
+        "YouTube links play in its official player; other http(s) URLs as media."
+      ],
+      [
         "native::load_image(path) / decode_image(bytes)",
         "Bounded PNG/JPEG decoding."
       ],
@@ -1984,6 +1992,15 @@
         "image": "image-image-clip.png",
         "note": "Circles, rounded rectangles and arbitrary paths.",
         "title": "Clipping",
+        "width": 1000
+      },
+      {
+        "code": "video_player(VideoSource::parse(\"https://youtu.be/aqz-KE-bpKQ\")?)\n    .key(\"story-video\")\n    .title(\"Big Buck Bunny\")\n    .width(480.)\n    .on_open(|app: &mut App, url| app.open_in_browser(url))",
+        "height": 357,
+        "id": "image-video",
+        "image": "image-image-video.png",
+        "note": "Experimental video-only embed. Enable native-webview for macOS/Windows; iOS uses WKWebView. YouTube needs a fully visible 200×200 slot. Menus, tooltips and unsupported effects use the fallback; Linux, Android and WASM also show Open video.",
+        "title": "Video",
         "width": 1000
       },
       {

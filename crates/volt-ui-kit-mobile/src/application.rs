@@ -33,6 +33,8 @@ pub struct Application<C: 'static> {
     /// Long presses that opened a menu: the host plays a haptic each time
     /// this goes up.
     holds: u64,
+    /// The bundle id the host reported, for embedded players.
+    app_id: String,
     /// When a sleeping thread will wake the host for a message timer.
     timer_due: Option<std::time::Instant>,
 }
@@ -90,6 +92,7 @@ impl<C: 'static> Application<C> {
     ) -> Result<Self, String> {
         Ok(Self {
             holds: 0,
+            app_id: String::new(),
             timer_due: None,
             inbox,
             ui: MobileView::new_with_font(state, view, host.font_family)?,
@@ -272,6 +275,7 @@ impl<C: 'static> Application<C> {
             PlatformEvent::ScrollTo { id, x, y } => {
                 self.ui.scroll_to(&id, [x, y])?;
             }
+            PlatformEvent::Identity { app_id } => self.app_id = app_id,
             PlatformEvent::Host {
                 native_scrolling,
                 native_navigation,
@@ -398,6 +402,24 @@ impl<C: 'static> Application<C> {
                 )
             })
             .collect::<Vec<_>>();
+        // Embed slots (video players) for the host to cover with web views,
+        // in points: the slot, its unclipped part and what to load.
+        let embeds = self
+            .ui
+            .runtime()
+            .embeds()
+            .into_iter()
+            .map(|e| {
+                let load = match e.content.web_load(&self.app_id) {
+                    volt_ui_kit::declarative::embed::WebLoad::Url { url, referrer } => {
+                        json!({"url": url, "referrer": referrer})
+                    }
+                    volt_ui_kit::declarative::embed::WebLoad::Html(html) => json!({"html": html}),
+                };
+                json!({"id": e.id, "bounds": e.bounds, "frame": e.visible_bounds,
+                    "radius": e.radius, "visible": e.visible, "load": load, "fallbackIds": e.fallback_ids})
+            })
+            .collect::<Vec<_>>();
         // The outermost navigation bar, for a host that draws its own.
         let navigation = self.ui.runtime().navigation_bars().into_iter().next().map(|(id, bar)| {
             json!({"id": id, "title": bar.title, "largeTitle": bar.large_title, "depth": bar.depth,
@@ -432,7 +454,7 @@ impl<C: 'static> Application<C> {
             .into_iter()
             .map(|r| r.map(|v| v / self.scale))
             .collect();
-        json!({"holds": self.holds, "prompt": prompt, "navigation": navigation, "tabs": tabs, "modal": self.ui.runtime().modal_open(), "editing": editing, "sideways": sideways, "scrollViews": scroll_views, "canGoBack":self.back.is_some_and(|(can,_)|can(self.ui.context())),"animating":self.is_animating(),"nodes":nodes,"dark":self.mode==ThemeMode::Dark,"background":theme.palette.base[0],
+        json!({"holds": self.holds, "prompt": prompt, "navigation": navigation, "tabs": tabs, "modal": self.ui.runtime().modal_open(), "editing": editing, "sideways": sideways, "scrollViews": scroll_views, "embeds": embeds, "canGoBack":self.back.is_some_and(|(can,_)|can(self.ui.context())),"animating":self.is_animating(),"nodes":nodes,"dark":self.mode==ThemeMode::Dark,"background":theme.palette.base[0],
             "fieldBackground":theme.palette.base[1],"foreground":theme.palette.content,"accent":theme.palette.primary})
     }
 }
@@ -883,6 +905,50 @@ mod tests {
             p.history.back();
         })
         .into()
+    }
+    #[test]
+    fn video_players_are_described_for_the_host_in_points() {
+        use volt_ui_kit::declarative::embed::VideoSource;
+        fn clip(_: &()) -> Element<()> {
+            vstack![video_player(VideoSource::youtube("dQw4w9WgXcQ").unwrap())
+                .key("clip")
+                .width(360.)]
+            .padding(10., Edge::All)
+            .into()
+        }
+        let mut a = Application::new(
+            HostContext {
+                font_family: "serif".into(),
+            },
+            (),
+            clip,
+        )
+        .unwrap();
+        a.handle(PlatformEvent::Identity {
+            app_id: "com.example.news".into(),
+        })
+        .unwrap();
+        a.handle(PlatformEvent::Resize {
+            width: 390.,
+            height: 600.,
+            scale: 3.,
+        })
+        .unwrap();
+        let snapshot = a.snapshot();
+        let embed = &snapshot["embeds"][0];
+        assert_eq!(embed["id"], "clip");
+        assert_eq!(embed["bounds"], json!([10., 10., 360., 202.5]));
+        assert_eq!(embed["frame"], embed["bounds"]);
+        assert_eq!(embed["visible"], true);
+        assert!(embed["fallbackIds"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("clip")));
+        assert_eq!(embed["load"]["referrer"], "https://com.example.news/");
+        assert!(embed["load"]["url"]
+            .as_str()
+            .unwrap()
+            .starts_with("https://www.youtube.com/embed/dQw4w9WgXcQ?"));
     }
     #[test]
     fn a_native_navigation_bar_is_described_and_runs_its_controls() {

@@ -110,6 +110,11 @@ pub enum PlatformEvent {
         #[serde(default)]
         native_controls: bool,
     },
+    /// The app's bundle or package id, sent once after creation. Embedded
+    /// players identify the app to YouTube with it; older hosts omit it.
+    Identity {
+        app_id: String,
+    },
     /// A platform slider moved.
     Value {
         id: String,

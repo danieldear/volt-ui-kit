@@ -591,6 +591,8 @@ pub(crate) struct SurfaceContent {
     pub scrollbars: Scrollbars,
     /// Vertical scroll views that follow their end while the reader is there.
     pub anchor_end: bool,
+    /// Platform content a host places over this element (see `embed`).
+    pub embed: Option<super::embed::Embed>,
 }
 /// Indicator policy only; Hidden retains wheel/trackpad scrolling and clipping.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
