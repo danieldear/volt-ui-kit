@@ -497,6 +497,13 @@ mod jump;
 pub use jump::jump_to_latest;
 mod work;
 pub use work::{activity_pill, work_card, ActivityPill, WorkCard, WorkState};
+mod flow_graph;
+pub use flow_graph::{
+    flow_edge, flow_graph, flow_layout, flow_node, EdgeState, FlowEdge, FlowGraph, FlowNode,
+    NodeState,
+};
+mod meters;
+pub use meters::{allocation_bar, key_values, share, status_dot, AllocationBar, Share};
 mod snackbar;
 pub use snackbar::{snackbar, Snackbar};
 mod search;
@@ -1462,6 +1469,9 @@ macro_rules! modifiers {
             pub fn responsive_font_size(mut self, value: impl Into<Responsive<f32>>) -> Self { self.$($field)*.ext.responsive_font_size = Some(value.into()); self }
             /// Tracking in em: `0.12` adds 12% of the font size after each character.
             pub fn letter_spacing(mut self, em: f32) -> Self { self.$($field)*.style.letter_spacing = Some(em); self }
+            /// Equal-width digits (OpenType `tnum`) for figures that sit in
+            /// columns or update in place. Inherited by text beneath.
+            pub fn tabular_figures(mut self, value: bool) -> Self { self.$($field)*.style.tabular_figures = Some(value); self }
             pub fn font_style(mut self, value: FontStyle) -> Self {
                 self.$($field)*.style.font_style = Some(match value { FontStyle::Normal => FontSlant::Normal, FontStyle::Italic => FontSlant::Italic }); self
             }
@@ -2208,6 +2218,10 @@ pub mod prelude {
     pub use super::{action_dock, dock_action, dock_search, ActionDock, DockAction, DockSearch};
     pub use super::{action_sheet, alert_dialog, prompt_action, Prompt, PromptAction};
     pub use super::{activity_pill, work_card, ActivityPill, WorkCard, WorkState};
+    pub use super::{
+        allocation_bar, flow_edge, flow_graph, flow_node, key_values, share, status_dot,
+        AllocationBar, EdgeState, FlowEdge, FlowGraph, FlowNode, NodeState, Share,
+    };
     pub use super::{
         area_chart, candlestick_chart, donut_chart, line_plot, range_chart, stacked_bar_chart,
         timeline_chart, Candle, ValueRange,
