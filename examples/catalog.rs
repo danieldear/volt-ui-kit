@@ -152,6 +152,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return catalog::export::write(std::path::Path::new(&args[1]));
     }
     let (app, options) = parse_args(args)?;
+    #[cfg(volt_catalog_signing)]
+    let app = {
+        let mut app = app;
+        catalog::desktop_services::preflight_signing(&mut app);
+        app
+    };
     if !cfg!(feature = "native-gpu") {
         eprintln!(
             "Volt UI: the frosted sidebar needs a translucent window; run with \

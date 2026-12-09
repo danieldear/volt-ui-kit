@@ -2771,6 +2771,15 @@
         "note": "The optional native-desktop tray (macOS and supported Linux desktops) reuses these command IDs. Menu/toolbar/palette/tray commands all pass current enablement and modal guards.",
         "title": "One command registry, multiple surfaces",
         "width": 1000
+      },
+      {
+        "code": "use volt_ui_kit_security::signing::{self, KeyId, Presence};\nlet id = KeyId::new(\"dev.volt.catalog.qa.secure-enclave.v1\", \"catalog-demo\")?;\n// Request these as separate actions; wait for each worker result.\nsigning::create(&id, Presence::BiometricsOrPassword, move |result| {\n    // Forward the public key or error to your UI.\n})?;\n// Once enrolled, use public_key(), sign() and remove().\n// A verifiable signature is not proof of hardware or user presence.",
+        "height": 200,
+        "id": "desktop-secure-enclave",
+        "image": "desktop-services-desktop-secure-enclave.png",
+        "note": "Try a disposable P-256 key in a provisioned macOS app. Nothing creates a key or requests authentication until you click.",
+        "title": "Secure Enclave signing",
+        "width": 1000
       }
     ],
     "slug": "desktop-services",

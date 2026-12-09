@@ -11,6 +11,10 @@ keywords = ["gui", "ui", "desktop", "declarative", "gpu"]
 categories = ["gui", "graphics", "rendering", "accessibility"]
 include = ["/llms.txt", "/llms-full.txt", "docs/porting/*.md", "docs/*.md", "docs/assets/catalog-data.json", "src/**", "examples/**", "tests/**", "/Cargo.toml", "/README.md", "/LICENSE", "/CHANGELOG.md"]
 
+[lints.rust]
+# The separately packaged signing QA app also compiles the Catalog sources.
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(volt_catalog_signing)'] }
+
 [package.metadata.docs.rs]
 # Document the Rust UI, native host and GPU renderer, not just the core.
 features = ["native-gpu", "native-desktop"]

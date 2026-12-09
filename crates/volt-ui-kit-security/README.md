@@ -1,7 +1,7 @@
 # Volt UI Kit Security
 
-Opt-in secure storage, device-owner confirmation and Sign in with Apple for
-Volt UI Kit apps.
+Opt-in secure storage, device-owner confirmation, device-bound signing keys
+and Sign in with Apple for Volt UI Kit apps.
 It's a separate crate so `volt-ui-kit` keeps forbidding unsafe code and apps
 that don't need these services don't download Apple's bindings.
 
@@ -9,6 +9,7 @@ that don't need these services don't download Apple's bindings.
 |---|---|---|---|
 | `secrets` | Store, read and remove small secrets (API keys, tokens, passwords) | Login Keychain | `Unsupported` for now |
 | `local_auth` | Ask the person to confirm with Touch ID or their account password | LocalAuthentication | `Unsupported` for now |
+| `signing` | P-256 keys made in the Secure Enclave; each signature can require Touch ID or the password | Security framework (provisioned apps) | `Unsupported` |
 | `apple_id` | Sign in with Apple and check whether the person still allows access | AuthenticationServices | `Unsupported` |
 
 Planned: Secret Service on Linux, Credential Manager and Windows Hello on
@@ -59,6 +60,70 @@ local_auth::confirm("show your saved keys", Policy::BiometricsOrPassword, |confi
   lowercase reason that finishes that sentence.
 - A confirmation is a gate in your app, not encryption. Keep the data itself
   in `secrets`.
+
+## Device-bound signing keys
+
+`signing` makes P-256 keys inside the Secure Enclave. The private key never
+leaves the Secure Enclave. A key can enforce local user presence. A server
+can verify a signature over the supplied bytes against a registered public
+key, but neither the public key nor the signature attests hardware
+provenance, the key's presence policy, or what the user saw. For approvals,
+enroll keys through a trusted flow and sign a server-issued one-time challenge
+bound to the user and action; reject expired and replayed challenges.
+
+```rust,no_run
+use volt_ui_kit_security::signing::{self, KeyId, Presence};
+
+let key = KeyId::new("com.example.terminal", "governance")?;
+signing::create(&key, Presence::BiometricsOrPassword, |public| {
+    // Enroll once: send public?.coordinates() (JWK x, y) to your server.
+    let _ = public;
+})?;
+signing::sign(&key, b"canonical request bytes".to_vec(), "approve the new limits", |sig| {
+    // sig?.raw() is r‖s (64 bytes); sig?.to_der() for X9.62 DER.
+    let _ = sig;
+})?;
+# Ok::<(), Box<dyn std::error::Error>>(())
+```
+
+- **Algorithm:** ECDSA P-256 with SHA-256. The message is hashed inside the
+  call, so there is no way to sign a digest the app was handed.
+- **Signature encoding:** low-S isn't enforced, so verifiers must accept both
+  forms. Standard P-256 verifiers do.
+- **`Presence`:**
+  - `None` signs silently while the device is unlocked.
+  - `BiometricsOrPassword` asks every time with Touch ID, Face ID or the password.
+  - `CurrentBiometrics` asks for biometrics only. Changing the enrolled
+    fingers or face makes the key unusable, so the app must enroll a new one.
+- **Presence-enabled signatures** use a fresh authentication context, with
+  no app-configured reuse window. Only one signature can be pending at a time;
+  a second call gets `Busy`.
+- **Keys can't be exported, imported or synced.** `remove` is irreversible.
+  Serialize creation of a given ID across app processes; the in-process queue
+  does not coordinate separate processes.
+
+**macOS needs a provisioned app.** Apple treats Secure Enclave keys like
+[data-protection Keychain items](https://developer.apple.com/documentation/technotes/tn3137-on-mac-keychains):
+- The app must be signed with an App ID that a provisioning profile authorises.
+- It must run in a user session.
+- There is no separate Secure Enclave entitlement.
+
+`signing::entitled()` preflights the presence of the App ID entitlement on
+the running process. It does not validate the profile, check hardware, or
+guarantee Keychain access. Ordinary unpackaged `cargo run` builds get
+`NotEntitled`. See the [provisioning example](#sign-in-with-apple) below;
+device-bound signing does not require the Sign in with Apple capability.
+
+`signing` keys live in the data-protection Keychain, not in the login Keychain
+that `secrets` uses. A compatible Mac and user session are required.
+The adapter is experimental: the automated tests do not create native keys or
+exercise presence prompts. iOS is not implemented.
+
+Use the [Volt Signing Catalog](catalog-demo/README.md) to exercise these
+operations without writing a test app. For hardware acceptance in a provisioned development build, use a disposable
+key ID. Create it, confirm that its public key survives an app restart, verify
+a signature against that key, cancel a presence prompt, and confirm a second
+request asks again. Remove only that test key and confirm the lookup is empty.
 
 ## Sign in with Apple
 

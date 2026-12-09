@@ -1075,7 +1075,7 @@ fn opacity_tint_and_blur_source_are_independent_and_live() {
         assert_eq!(
             window_background(&app),
             WindowBackground::CompositorBlur {
-                opacity: opacity as f32 / 100.
+                opacity: opacity / 100.
             }
         );
         let (doc, next) = view(&app).build().unwrap().into_parts();
@@ -1090,7 +1090,7 @@ fn opacity_tint_and_blur_source_are_independent_and_live() {
         let ui = theme(&app, ThemeMode::Light);
         assert_eq!(ui.palette.base[0][3], 1.);
         let mut clear = ui.legacy_theme().background;
-        clear[3] = opacity as f32 / 100.;
+        clear[3] = opacity / 100.;
         let batches = runtime.paint_ui(&mut painter, &ui);
         let pixels = painter.rasterize(&batches, clear).unwrap();
         assert!(

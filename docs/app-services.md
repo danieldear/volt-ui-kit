@@ -307,7 +307,15 @@ macOS it uses the login Keychain, and it can ask the person to confirm with
 Touch ID or their account password before something sensitive. It also
 offers Sign in with Apple for apps packaged with a provisioning profile (see
 [Packaging and releasing](#packaging-and-releasing)); Apple grants that to Mac
-App Store apps and development builds, not to Developer ID apps. Linux and Windows report
+App Store apps and development builds, not to Developer ID apps. Its
+`signing` module creates device-bound keys in the Secure Enclave. The app
+can require local user presence for signatures. A server can verify a
+signature against an enrolled public key, but the signature alone doesn't
+attest hardware or user presence. This experimental macOS adapter also
+requires a provisioned app; [see the signing setup and limits](../crates/volt-ui-kit-security/README.md#device-bound-signing-keys).
+Use the [Volt Signing Catalog](../crates/volt-ui-kit-security/catalog-demo/README.md)
+to test key creation, signing, persistence, and deletion.
+Linux and Windows report
 `Unsupported` for now. It's a separate crate because these
 calls need unsafe code, which `volt-ui-kit` forbids, and most apps don't need
 them.

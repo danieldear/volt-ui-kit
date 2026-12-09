@@ -4,6 +4,8 @@
 //!   (the login Keychain on macOS) instead of files or settings.
 //! - [`local_auth`]: ask the person at the computer to confirm with Touch ID or
 //!   their account password before something sensitive.
+//! - [`signing`]: P-256 keys made in the Secure Enclave that never leave the
+//!   device, optionally signing only after Touch ID, Face ID or the password.
 //! - [`apple_id`]: Sign in with Apple, for apps packaged with a provisioning
 //!   profile that grants it.
 //!
@@ -22,3 +24,4 @@
 pub mod apple_id;
 pub mod local_auth;
 pub mod secrets;
+pub mod signing;

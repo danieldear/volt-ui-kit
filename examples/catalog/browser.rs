@@ -97,6 +97,7 @@ pub fn native_doc(page: Page) -> Doc {
             ("desktop-notifications", "OS notifications"),
             ("desktop-files", "Native file and desktop actions"),
             ("desktop-tray", "Native tray commands"),
+            ("desktop-secure-enclave", "Secure Enclave signing"),
         ],
         _ => &[],
     };

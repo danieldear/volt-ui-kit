@@ -13,6 +13,13 @@ use volt_ui_kit::{
     ui::prelude::*,
 };
 const ID: &str = "volt.catalog.test";
+#[path = "signing_demo.rs"]
+mod signing_demo;
+
+#[cfg(volt_catalog_signing)]
+pub fn preflight_signing(app: &mut App) {
+    app.services.signing.preflight();
+}
 #[derive(Debug)]
 enum Completion {
     Authorization(Result<Authorization, NotificationError>),
@@ -23,6 +30,8 @@ enum Completion {
 }
 type Mailbox = Arc<Mutex<Option<(u64, Completion)>>>;
 pub struct State {
+    #[cfg(volt_catalog_signing)]
+    signing: signing_demo::State,
     pub authorization: Option<Authorization>,
     pub busy: bool,
     pub cancellation_test: bool,
@@ -37,6 +46,8 @@ pub struct State {
 impl Default for State {
     fn default() -> Self {
         Self {
+            #[cfg(volt_catalog_signing)]
+            signing: signing_demo::State::default(),
             authorization: None,
             busy: false,
             cancellation_test: false,
@@ -163,6 +174,8 @@ pub fn reset(app: &mut App) {
         "Status cleared. Your notification permission and any notifications already sent are unchanged.".into();
 }
 pub fn drain(app: &mut App) {
+    #[cfg(volt_catalog_signing)]
+    app.services.signing.drain();
     let completion = app
         .services
         .mailbox
@@ -424,7 +437,7 @@ let receipt = file_dialog::move_to_trash_checked(&path)?;"#,
             DesktopCommand::new("command-probe", "Count command execution"),
         ] })
 // Register the same ID in CommandRegistry; don't duplicate callbacks."#,
-    }],api:vec![
+    },signing_demo::section(app)],api:vec![
         ("notifications::capabilities()","Adapter availability plus explicit unsupported actions/settings/foreground capabilities."),
         ("request_authorization(callback)","macOS alert-only decision; Linux reports authorization=false, with no fake prompt or grant."),
         ("LocalNotification::new(id,title,body)","Bounded stable ID and UTF-8 content; no truncation or arbitrary attachments."),
@@ -435,6 +448,17 @@ let receipt = file_dialog::move_to_trash_checked(&path)?;"#,
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn secure_enclave_section_has_an_offline_preview() {
+        let app = App::new();
+        let page = doc(&app);
+        let panel = page
+            .sections
+            .into_iter()
+            .find(|section| section.id == "desktop-secure-enclave")
+            .expect("Desktop services should teach how to run the signing QA");
+        assert!(panel.demo.build().is_ok());
+    }
     #[test]
     fn cancellation_plan_is_explicit_and_keeps_the_same_removable_id() {
         let mut app = App::new();

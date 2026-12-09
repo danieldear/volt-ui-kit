@@ -46,6 +46,7 @@ production-ready. **Maps remain an example-level prototype, not a reusable SDK.*
 | Inline video player (`video_player`) | E / WKWebView, `native-webview` | E / WebView2, `native-webview` | — / Open video fallback | — / Open video fallback | E / WKWebView | — / Open video fallback |
 | Arbitrary embedded native views / webviews | — | — | — | — | — | — |
 | Secure storage and device-owner authentication | I / separate security crate | — | — | — | — | — |
+| Device-bound P-256 signing | E / Secure Enclave, provisioned app | — | — | — | — | — |
 | Sign in with Apple client adapter | I / separate security crate | — | — | — | — | — |
 
 ### Platform-specific limits
@@ -71,6 +72,9 @@ production-ready. **Maps remain an example-level prototype, not a reusable SDK.*
   rotation, lifecycle and secure-editor acceptance remain separate gates.
 - Sign in with Apple requires suitable developer-owned signing/provisioning
   and server-side token verification. The client adapter is not an auth server.
+- Secure Enclave signing has automated format/preflight checks. A provisioned
+  app and compatible Mac are needed to validate key creation, persistence,
+  signing and presence prompts. Signatures are not attestation.
 
 ## Tooling and distribution
 

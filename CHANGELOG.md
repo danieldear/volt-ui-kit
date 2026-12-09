@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- `volt-ui-kit-security::signing`: device-bound P-256 signing keys in the
+  Secure Enclave (macOS). `create`, `public_key`, `sign` and `remove` run on
+  one worker. `Presence` can be `None`, `BiometricsOrPassword` or
+  `CurrentBiometrics`. Signatures are raw r‖s with DER conversion, and public
+  keys are SEC1 with JWK coordinates. Secure Enclave keys need a provisioned
+  app: `signing::entitled()` preflights the App ID entitlement. Other
+  platforms report `Unsupported`. Encoding is tested against RFC 6979 vectors;
+  signing and presence still need validation in a provisioned app on hardware.
+
 - `video_player(VideoSource)`: an inline video player for YouTube links
   (YouTube's official embedded player) and direct MP4/WebM/HLS URLs. Volt
   lays out the slot and draws its poster and "Open video" fallback; the

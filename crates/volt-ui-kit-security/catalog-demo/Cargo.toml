@@ -1,0 +1,31 @@
+[package]
+name = "volt-catalog-signing"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89"
+publish = false
+license = "MIT"
+
+[[bin]]
+name = "volt-catalog-signing"
+path = "../../../examples/catalog.rs"
+required-features = ["native"]
+
+[features]
+default = ["native"]
+native = ["volt-ui-kit/native"]
+native-gpu = ["native", "volt-ui-kit/native-gpu"]
+native-desktop = ["native", "volt-ui-kit/native-desktop"]
+native-notifications = ["native", "volt-ui-kit/native-notifications"]
+
+[dependencies]
+volt-ui-kit = { path = "../../.." }
+volt-ui-kit-security = { path = ".." }
+serde_json = "1.0"
+tiny-skia = { version = "0.11.4", default-features = false, features = ["std"] }
+
+[package.metadata.volt.bundle]
+name = "Volt Signing Catalog"
+# Override with VOLT_BUNDLE_IDENTIFIER to match a real development profile.
+identifier = "com.example.volt-catalog-signing"
+minimum-system-version = "13.0"

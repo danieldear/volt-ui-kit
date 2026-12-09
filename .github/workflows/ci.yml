@@ -68,6 +68,14 @@ jobs:
           d=crates/volt-ui-kit-security/signin-demo/Cargo.toml
           cargo fmt --manifest-path "$d" -- --check
           cargo clippy --locked --manifest-path "$d" --target-dir target --all-targets -- -D warnings
+      - name: Secure Enclave Catalog QA app (no live keys)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          m=crates/volt-ui-kit-security/catalog-demo/Cargo.toml
+          cargo fmt --manifest-path "$m" -- --check
+          cargo clippy --locked --manifest-path "$m" --target-dir target --all-targets -- -D warnings
+          cargo test --locked --manifest-path "$m" --target-dir target signing_demo::
       - name: Documentation builds without warnings
         shell: bash
         run: RUSTDOCFLAGS='-D warnings' cargo doc --locked --all-features --no-deps
