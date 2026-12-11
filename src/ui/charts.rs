@@ -1945,6 +1945,7 @@ pub struct TimelineChart<C> {
     domain: Option<(f32, f32)>,
     x_labels: Vec<String>,
     connectors: bool,
+    reference: Option<f32>,
     readout: bool,
     animate: Option<u64>,
     format: Format,
@@ -1972,6 +1973,7 @@ pub fn timeline_chart<C>(
         domain: None,
         x_labels: Vec::new(),
         connectors: true,
+        reference: None,
         readout: false,
         animate: None,
         format: short_number,
@@ -1992,6 +1994,12 @@ impl<C> TimelineChart<C> {
     /// Labels spread evenly from the domain's start to its end.
     pub fn x_labels(mut self, labels: impl IntoIterator<Item = impl Into<String>>) -> Self {
         self.x_labels = labels.into_iter().map(Into::into).collect();
+        self
+    }
+    /// Draw a reference line in domain units (for example the observation time).
+    /// Out-of-range or nonfinite references do not appear on the chart.
+    pub fn reference(mut self, at: f32) -> Self {
+        self.reference = Some(at);
         self
     }
     /// Thin lines joining spans that follow each other (default on).
@@ -2060,6 +2068,7 @@ impl<C: 'static> From<TimelineChart<C>> for Element<C> {
             let targets: Vec<Element<C>> = spans
                 .iter()
                 .enumerate()
+                .filter(|(_, s)| s.end >= d0 && s.start <= d1)
                 .map(|(i, s)| {
                     let (x0, x1) = (
                         x_of(s.start).clamp(0., plot_w),
@@ -2068,11 +2077,11 @@ impl<C: 'static> From<TimelineChart<C>> for Element<C> {
                     vstack![hit_target(
                         key,
                         i,
-                        [(x1 - x0).max(4.), lane_h],
+                        [(x1 - x0).max(10.).min(plot_w), lane_h],
                         tip(i),
                         a.interact.on_select.clone(),
                     )]
-                    .padding(x0, Edge::Left)
+                    .padding(x0.min((plot_w - 10.).max(0.)), Edge::Left)
                     .padding(s.lane as f32 * lane_h, Edge::Top)
                     .into()
                 })
@@ -2086,6 +2095,7 @@ impl<C: 'static> From<TimelineChart<C>> for Element<C> {
         });
         let colors: Vec<String> = a.lanes.iter().map(|(_, c)| c.clone()).collect();
         let connectors = a.connectors;
+        let reference = a.reference.filter(|v| (d0..=d1).contains(v));
         let draw_spans = spans.clone();
         let plot = plot_canvas(
             [plot_w, plot_h],
@@ -2096,6 +2106,14 @@ impl<C: 'static> From<TimelineChart<C>> for Element<C> {
                 let reach = plot_w * t;
                 let bar = (lane_h * 0.62).max(2.);
                 let centre = |lane: usize| (lane as f32 + 0.5) * lane_h;
+                if let Some(at) = reference {
+                    let x = x_of(at).clamp(0., plot_w);
+                    c.stroke(
+                        VectorPath::new().move_to(x, 0.).line_to(x, plot_h),
+                        ColorToken::Primary,
+                        1.5,
+                    );
+                }
                 if connectors {
                     let mut joins = PathBatch::new();
                     for pair in draw_spans.windows(2) {
@@ -2126,6 +2144,22 @@ impl<C: 'static> From<TimelineChart<C>> for Element<C> {
                     {
                         let x0 = x_of(s.start).clamp(0., plot_w);
                         let x1 = x_of(s.end).clamp(0., plot_w).min(reach);
+                        if s.start == s.end && (d0..=d1).contains(&s.start) && x0 <= reach {
+                            let y = centre(lane);
+                            let r = (bar * 0.4).clamp(2., 6.);
+                            let mark = VectorPath::new()
+                                .move_to(x0, y - r)
+                                .line_to(x0 + r, y)
+                                .line_to(x0, y + r)
+                                .line_to(x0 - r, y)
+                                .close();
+                            if selected == Some(i) {
+                                chosen = Some(mark);
+                            } else {
+                                batch.add(mark);
+                            }
+                            continue;
+                        }
                         if x1 <= x0 {
                             continue;
                         }

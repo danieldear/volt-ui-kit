@@ -1634,6 +1634,7 @@ pub fn charts_doc(app: &App) -> Doc {
         ],
     )
     .key("timeline-demo")
+    .reference(245.)
     .size(560., 190.)
     .domain(0., 480.)
     .x_labels(["23:00", "01:00", "03:00", "05:00", "07:00"])

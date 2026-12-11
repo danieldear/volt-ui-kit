@@ -222,3 +222,32 @@ fn trimmed_first_frames_are_skipped_not_rejected() {
     let page: Element<()> = canvas(move |x| *x = c).width(10.).height(10.);
     assert!(page.build().is_ok());
 }
+
+#[test]
+fn timeline_points_are_focusable_only_inside_the_domain() {
+    let page: Element<()> = timeline_chart(
+        [("Tasks", ColorToken::Info)],
+        [(0, -2., -2.), (0, 5., 5.), (0, 10., 10.)],
+    )
+    .domain(0., 10.)
+    .reference(7.)
+    .connectors(false)
+    .key("points")
+    .on_select(|_, _| {})
+    .into();
+    let (doc, h) = page.build().unwrap().into_parts();
+    let mut rt = Runtime::new(doc, &h, &Bindings::default()).unwrap();
+    rt.layout(
+        Viewport::new(600., 300., 1.).unwrap(),
+        &Bindings::default(),
+        &mut Metrics,
+    )
+    .unwrap();
+    assert!(!rt.boxes().iter().any(|b| b.id == "points-0"));
+    for k in ["points-1", "points-2"] {
+        assert!(rt
+            .boxes()
+            .iter()
+            .any(|b| b.id == k && b.bounds.bounds()[2] >= 10.));
+    }
+}
