@@ -173,7 +173,10 @@ final class VoltNavigationController: UINavigationController, UINavigationContro
     /// Run the canvas under the bars when the page has a main scroll view,
     /// and give UIKit that scroll view for large titles and edge effects.
     fileprivate func setContent(_ scroll: UIScrollView?) {
-        let bleed = scroll != nil
+        // A fixed application toolbar above a nested scroll view must not sit
+        // beneath the system clock. Full-bleed scrolling remains the default.
+        let safeCanvas = Bundle.main.object(forInfoDictionaryKey: "VoltCanvasRespectsSafeArea") as? Bool ?? false
+        let bleed = scroll != nil && !safeCanvas
         if bleed != fullBleed, let top = pages.last {
             fullBleed = bleed
             top.attach(canvas, fullBleed: bleed)
