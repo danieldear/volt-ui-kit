@@ -557,6 +557,20 @@ rule with dots, a popped-out donut slice, an emphasised column);
 <li><code>Candle::new(open, high, low, close).volume(v)</code> builds candlestick data;
 <code>.value_format(f)</code> formats tooltip and axis values.</li>
 </ul>
+<h3 id="workflow-and-compact-readouts">Workflow and compact readouts</h3>
+<p>See <strong>Catalog → Charts → Workflow and compact readouts</strong> for an interactive build pipeline.</p>
+<ul>
+<li><code>flow_graph(nodes, edges)</code> takes <code>flow_node(id, label).column(n)</code> and
+<code>flow_edge(from_id, to_id)</code>. Supply a unique <code>.key()</code>, a fixed <code>.size(w, h)</code>,
+and <code>.selected(id)</code> / <code>.on_select(...)</code> for inspection by stable string ID.
+Set <code>NodeState</code> and <code>EdgeState</code> separately. Scroll horizontally when space is limited.</li>
+<li><code>allocation_bar([share(label, weight, color).value(formatted)])</code> normalizes
+positive weights. Labels for missing or zero segments stay in the legend.</li>
+<li><code>status_dot(word, color, hollow)</code> pairs the marker with a word.
+<code>key_values([(label, formatted)])</code> shows compact inspector rows.
+<code>text(value).tabular_figures(true)</code> requests equal-width digits from the font.
+Applications supply the semantics, units, formatted values and missing-data policy.</li>
+</ul>
 <h3 id="readings-ranges-and-timelines">Readings, ranges and timelines</h3>
 <p><code>line_plot</code>, <code>range_chart</code> and <code>timeline_chart</code> take the same <code>.key</code>,
 <code>.selected</code> and <code>.on_select</code>, and add what measured data needs:</p>
@@ -586,6 +600,12 @@ fn heart(app: &amp;App) -&gt; Element&lt;App&gt; {
     .into()
 }
 heart(&amp;App::default()).build()?;</code></pre></div><ul>
+<li>For independent activities use <code>.connectors(false)</code>. Equal start and end
+values draw a selectable diamond; <code>.reference(38.)</code> draws a line at 38
+in the same domain units. The caller supplies its clock, labels and zoom.
+Selection uses original input indices. See <strong>Catalog → Charts → Independent lanes and events</strong>.</li>
+<li>The chart does not interpret dates, synthesize events, or decide what
+runs. Wrap it in a horizontal scroll container for wider domains.</li>
 <li>A missing value (<code>f32::NAN</code>) leaves a gap instead of a line to zero; a lone
 value between gaps shows as a dot.</li>
 <li><code>.readout(true)</code> writes the selected point above the plot, for touch screens
@@ -692,4 +712,4 @@ targets stay where they were. Use <code>.transform(..)</code>, <code>.layout_ani
 <code>.drag_motion(..)</code> when input must follow the animated content. Text morphing
 is a shaped-label crossfade, not arbitrary font-outline deformation.</li>
 </ul>
-</article><div class="guide-source-link"><a href="https://github.com/danieldear/volt-ui-kit/blob/main/docs/components.md">Edit this guide on GitHub ↗</a></div><footer class="reference-footer">Built with Rust. Documented with the source.<a href="https://github.com/danieldear/volt-ui-kit/blob/main/docs/third-party.md">Licenses &amp; credits</a></footer></main><aside class="reference-toc" aria-label="On this page"><p>On this page</p><a href="#runnable-recipes">Runnable recipes</a><a href="#buttons-and-actions">Buttons and actions</a><a href="#floating-actions-and-bottom-sheets">Floating actions and bottom sheets</a><a href="#radial-instruments">Radial instruments</a><a href="#rich-text">Rich text</a><a href="#navigation-and-tabs">Navigation and tabs</a><a href="#typed-navigation-and-web-links">Typed navigation and web links</a><a href="#navigation-bars">Navigation bars</a><a href="#motion-and-effects">Motion and effects</a><a href="#customizing-component-spacing">Customizing component spacing</a><a href="#fields-value-controls-and-dialogs">Fields, value controls and dialogs</a><a href="#forms">Forms</a><a href="#menus-and-overlays">Menus and overlays</a><a href="#large-lists">Large lists</a><a href="#tables-trees-and-split-panes">Tables, trees and split panes</a><a href="#progress-and-loading">Progress and loading</a><a href="#display">Display</a><a href="#video">Video</a><a href="#charts">Charts</a><a href="#readings-ranges-and-timelines">Readings, ranges and timelines</a><a href="#icons">Icons</a><a href="#hierarchy-charts">Hierarchy charts</a><a href="#known-limits">Known limits</a><div class="toc-note">Prose stays static. The Catalog declarations render live in WASM. Native-only OS services require the native app.</div></aside></div></body></html>
+</article><div class="guide-source-link"><a href="https://github.com/danieldear/volt-ui-kit/blob/main/docs/components.md">Edit this guide on GitHub ↗</a></div><footer class="reference-footer">Built with Rust. Documented with the source.<a href="https://github.com/danieldear/volt-ui-kit/blob/main/docs/third-party.md">Licenses &amp; credits</a></footer></main><aside class="reference-toc" aria-label="On this page"><p>On this page</p><a href="#runnable-recipes">Runnable recipes</a><a href="#buttons-and-actions">Buttons and actions</a><a href="#floating-actions-and-bottom-sheets">Floating actions and bottom sheets</a><a href="#radial-instruments">Radial instruments</a><a href="#rich-text">Rich text</a><a href="#navigation-and-tabs">Navigation and tabs</a><a href="#typed-navigation-and-web-links">Typed navigation and web links</a><a href="#navigation-bars">Navigation bars</a><a href="#motion-and-effects">Motion and effects</a><a href="#customizing-component-spacing">Customizing component spacing</a><a href="#fields-value-controls-and-dialogs">Fields, value controls and dialogs</a><a href="#forms">Forms</a><a href="#menus-and-overlays">Menus and overlays</a><a href="#large-lists">Large lists</a><a href="#tables-trees-and-split-panes">Tables, trees and split panes</a><a href="#progress-and-loading">Progress and loading</a><a href="#display">Display</a><a href="#video">Video</a><a href="#charts">Charts</a><a href="#workflow-and-compact-readouts">Workflow and compact readouts</a><a href="#readings-ranges-and-timelines">Readings, ranges and timelines</a><a href="#icons">Icons</a><a href="#hierarchy-charts">Hierarchy charts</a><a href="#known-limits">Known limits</a><div class="toc-note">Prose stays static. The Catalog declarations render live in WASM. Native-only OS services require the native app.</div></aside></div></body></html>

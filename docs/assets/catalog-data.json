@@ -2202,8 +2202,16 @@
         "ValueRange::new(low, high).mid(m) per column; .color, .range, .readout, .animate."
       ],
       [
+        "flow_graph(nodes, edges)",
+        "Stable stage IDs, .column(n), .state, .key, .size, .selected and .on_select."
+      ],
+      [
+        "allocation_bar / status_dot / key_values",
+        "Weighted shares with labels, named state, formatted inspector rows. Use .tabular_figures(true) on numeric text."
+      ],
+      [
         "timeline_chart(lanes, spans)",
-        "(name, colour) lanes and (lane, start, end) spans; .domain, .connectors, .value_format, .readout, .animate."
+        "(name, colour) lanes and (lane, start, end) spans; equal endpoints mark events; .domain, .reference, .connectors, .value_format, .readout, .animate."
       ],
       [
         "VectorPath::arc / sector / rounded_rectangle / trimmed",
@@ -2245,6 +2253,24 @@
         "image": "charts-chart-timeline.png",
         "note": "States over time, one lane each, joined where one follows another: sleep stages, a device's modes, a pipeline's steps. Times are in your own units; value_format says how they read.",
         "title": "Timeline",
+        "width": 1000
+      },
+      {
+        "code": "timeline_chart([(\"Queue\", \"#B88734\"), (\"Build\", \"#418E94\"), (\"Release\", \"#6579BE\")],\n    [(0, 10., 10.), (1, 12., 48.), (2, 52., 52.)])\n    .key(\"pipeline-events\").connectors(false).domain(0., 60.).reference(38.)\n    .readout(true).selected(app.event_pick)\n    .on_select(|app: &mut App, i| app.event_pick = Some(i))",
+        "height": 246,
+        "id": "chart-events",
+        "image": "charts-chart-events.png",
+        "note": "Intervals show duration. Equal endpoints make selectable point events. The reference line is supplied by the caller. Select a mark for its readout.",
+        "title": "Independent lanes and events",
+        "width": 1000
+      },
+      {
+        "code": "flow_graph([flow_node(\"a\", \"Queue\"), flow_node(\"b\", \"Build\").column(1)],\n    [flow_edge(\"a\", \"b\").state(EdgeState::Active)])\n    .key(\"job-flow\").size(330., 88.).selected(app.stage.clone())\n    .on_select(|app: &mut App, id| app.stage = Some(id));\nkey_values([(\"Selected\", app.stage.as_deref().unwrap_or(\"None\"))]);\nstatus_dot(\"Workers online\", \"#418E94\", false);\ntext(\"08 / 12\").tabular_figures(true);\nallocation_bar([share(\"Busy\", 8., \"#418E94\").value(\"8\"),\n                share(\"Free\", 4., \"#6579BE\").value(\"4\")]);",
+        "height": 243,
+        "id": "chart-flow",
+        "image": "charts-chart-flow.png",
+        "note": "Select a stage to inspect its identifier. State words and a labelled legend reinforce each colour. These examples describe a build queue.",
+        "title": "Workflow and compact readouts",
         "width": 1000
       },
       {
