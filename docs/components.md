@@ -752,6 +752,12 @@ heart(&App::default()).build()?;
 # Ok::<(), volt_ui_kit::declarative::DocumentError>(())
 ```
 
+- For independent activities use `.connectors(false)`. Equal start and end
+  values draw a selectable diamond; `.reference(38.)` draws a line at 38
+  in the same domain units. The caller supplies its clock, labels and zoom.
+  Selection uses original input indices. See **Catalog → Charts → Independent lanes and events**.
+- The chart does not interpret dates, synthesize events, or decide what
+  runs. Wrap it in a horizontal scroll container for wider domains.
 - A missing value (`f32::NAN`) leaves a gap instead of a line to zero; a lone
   value between gaps shows as a dot.
 - `.readout(true)` writes the selected point above the plot, for touch screens

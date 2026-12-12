@@ -1952,6 +1952,8 @@ pub struct TimelineChart<C> {
     interact: Interact<C>,
 }
 /// `lanes` are (name, colour) from the top; `spans` are (lane, start, end).
+/// Equal endpoints draw a diamond. Selection refers to the original input
+/// index even if an earlier invalid lane or out-of-domain span is hidden.
 pub fn timeline_chart<C>(
     lanes: impl IntoIterator<Item = (impl Into<String>, impl Into<String>)>,
     spans: impl IntoIterator<Item = (usize, f32, f32)>,
@@ -2024,20 +2026,24 @@ impl<C> TimelineChart<C> {
 impl<C: 'static> From<TimelineChart<C>> for Element<C> {
     fn from(a: TimelineChart<C>) -> Self {
         let lanes = a.lanes.len().max(1);
-        let spans: Vec<TimelineSpan> = a
+        let (indices, spans): (Vec<usize>, Vec<TimelineSpan>) = a
             .spans
             .iter()
             .copied()
-            .filter(|s| s.lane < a.lanes.len() && s.start.is_finite() && s.end.is_finite())
-            .collect();
+            .enumerate()
+            .filter(|(_, s)| s.lane < a.lanes.len() && s.start.is_finite() && s.end.is_finite())
+            .unzip();
         let (d0, d1) = a
             .domain
-            .filter(|(s, e)| s.is_finite() && e > s)
+            .filter(|(s, e)| s.is_finite() && e.is_finite() && e > s)
             .unwrap_or_else(|| {
                 let s = spans.iter().map(|s| s.start).fold(f32::MAX, f32::min);
                 let e = spans.iter().map(|s| s.end).fold(f32::MIN, f32::max);
-                if spans.is_empty() || e <= s {
+                if spans.is_empty() {
                     (0., 1.)
+                } else if e <= s {
+                    let pad = (s.abs() * 0.01).max(0.5);
+                    (s - pad, s + pad)
                 } else {
                     (s, e)
                 }
@@ -2061,7 +2067,10 @@ impl<C: 'static> From<TimelineChart<C>> for Element<C> {
                 format(s.end)
             )
         };
-        let selected = a.interact.selected.filter(|i| *i < spans.len());
+        let selected = a
+            .interact
+            .selected
+            .and_then(|source| indices.iter().position(|i| *i == source));
         let readout_line = (a.readout && interactive).then(|| selected.map(tip));
         // Hit targets sit on their spans, in their lanes.
         let overlay = a.interact.key.as_deref().map(|key| {
@@ -2076,12 +2085,15 @@ impl<C: 'static> From<TimelineChart<C>> for Element<C> {
                     );
                     vstack![hit_target(
                         key,
-                        i,
+                        indices[i],
                         [(x1 - x0).max(10.).min(plot_w), lane_h],
                         tip(i),
                         a.interact.on_select.clone(),
                     )]
-                    .padding(x0.min((plot_w - 10.).max(0.)), Edge::Left)
+                    .padding(
+                        (x0 - (10. - (x1 - x0)).max(0.) * 0.5).clamp(0., (plot_w - 10.).max(0.)),
+                        Edge::Left,
+                    )
                     .padding(s.lane as f32 * lane_h, Edge::Top)
                     .into()
                 })

@@ -73,6 +73,7 @@ pub struct State {
     pub plot_pick: Option<usize>,
     pub range_pick: Option<usize>,
     pub span_pick: Option<usize>,
+    pub event_pick: Option<usize>,
     pub draw_in: u64,
     /// Rich text page: the last link target clicked.
     pub last_link: Option<String>,
@@ -138,6 +139,7 @@ impl Default for State {
             plot_pick: None,
             range_pick: None,
             span_pick: None,
+            event_pick: None,
             draw_in: 1,
             last_link: None,
         }
@@ -1679,6 +1681,25 @@ pub fn charts_doc(app: &App) -> Doc {
 .value_format(clock).readout(true).animate(app.revision)"##,
             ),
             section(
+                "chart-events",
+                "Independent lanes and events",
+                "Intervals show duration. Equal endpoints make selectable point events. The reference line is supplied by the caller. Select a mark for its readout.",
+                timeline_chart(
+                    [("Queue", "#B88734"), ("Build", "#418E94"), ("Release", "#6579BE")],
+                    [(0, 10., 10.), (1, 12., 48.), (2, 52., 52.)],
+                )
+                .key("pipeline-events").connectors(false)
+                .domain(0., 60.).reference(38.).size(560., 176.)
+                .x_labels(["0 min", "15 min", "30 min", "45 min", "60 min"])
+                .readout(true).selected(s.event_pick)
+                .on_select(|app: &mut App,i|app.kit.event_pick=flip(app.kit.event_pick,i)),
+                r##"timeline_chart([("Queue", "#B88734"), ("Build", "#418E94"), ("Release", "#6579BE")],
+    [(0, 10., 10.), (1, 12., 48.), (2, 52., 52.)])
+    .key("pipeline-events").connectors(false).domain(0., 60.).reference(38.)
+    .readout(true).selected(app.event_pick)
+    .on_select(|app: &mut App, i| app.event_pick = Some(i))"##,
+            ),
+            section(
                 "chart-canvas",
                 "Drawing your own",
                 "The canvas the plots are drawn on: arcs and ring slices (0° at 12 o'clock, clockwise), round caps and dashes, gradient fills and strokes, glows, and frames that play once per revision.",
@@ -1755,7 +1776,7 @@ treemap_chart(nodes).key("space").size(560., 180.);"#),
             ),
             (
                 "timeline_chart(lanes, spans)",
-                "(name, colour) lanes and (lane, start, end) spans; .domain, .connectors, .value_format, .readout, .animate.",
+                "(name, colour) lanes and (lane, start, end) spans; equal endpoints mark events; .domain, .reference, .connectors, .value_format, .readout, .animate.",
             ),
             (
                 "VectorPath::arc / sector / rounded_rectangle / trimmed",
