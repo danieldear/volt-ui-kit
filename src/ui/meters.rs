@@ -81,7 +81,7 @@ impl<C: 'static> From<AllocationBar> for Element<C> {
         let segments: Vec<Element<C>> = b
             .parts
             .iter()
-            .filter(|p| p.weight.is_finite() && p.weight > 0. && total > 0.)
+            .filter(|p| p.weight.is_finite() && p.weight > 0. && max_weight > 0. && total > 0.)
             .map(|p| {
                 hstack![]
                     .flex((p.weight / max_weight) / total)
