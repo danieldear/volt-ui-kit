@@ -265,8 +265,10 @@ impl<C: 'static> From<FlowGraph<C>> for Element<C> {
                     end,
                 );
                 let mut style = StrokeStyle::new(width).round();
-                if matches!(state, EdgeState::Blocked | EdgeState::Off) {
+                if matches!(state, EdgeState::Blocked) {
                     style = style.dash([4., 4.]);
+                } else if matches!(state, EdgeState::Off) {
+                    style = style.dash([1., 4.]);
                 }
                 c.stroke_with(path, color.clone(), style);
                 let head = VectorPath::new()
@@ -351,6 +353,7 @@ impl<C: 'static> From<FlowGraph<C>> for Element<C> {
             .accessible_label(label)
             .pressed_style(|s| s.opacity(0.85));
             node.0.node.access_role = Some(AccessRole::Button);
+            node.0.node.access_selected = Some(selected);
             if let Some(pick) = g.on_select.clone() {
                 let id = n.id.clone();
                 node = node.on_click_with(move |c: &mut C, _| (pick.borrow_mut())(c, id.clone()));
@@ -394,5 +397,19 @@ mod tests {
     fn a_graph_without_a_key_is_rejected() {
         let e: Element<()> = flow_graph([flow_node("a", "A")], []).into();
         assert!(e.validation_error.is_some());
+    }
+
+    #[test]
+    fn selected_nodes_expose_access_selected() {
+        let e: Element<()> = flow_graph(
+            [flow_node("a", "A"), flow_node("b", "B").column(1)],
+            [flow_edge("a", "b")],
+        )
+        .key("flow")
+        .selected(Some("b".into()))
+        .into();
+        let [a, b] = [&e.children[1].children[0], &e.children[2].children[0]];
+        assert_eq!(a.node.access_selected, Some(false));
+        assert_eq!(b.node.access_selected, Some(true));
     }
 }

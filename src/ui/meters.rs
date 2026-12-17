@@ -65,11 +65,18 @@ impl AllocationBar {
 }
 impl<C: 'static> From<AllocationBar> for Element<C> {
     fn from(b: AllocationBar) -> Self {
+        let max_weight = b
+            .parts
+            .iter()
+            .map(|p| p.weight)
+            .filter(|w| w.is_finite() && *w > 0.)
+            .fold(0., f32::max);
         let total: f32 = b
             .parts
             .iter()
             .map(|p| p.weight)
             .filter(|w| w.is_finite() && *w > 0.)
+            .map(|w| if max_weight > 0. { w / max_weight } else { 0. })
             .sum();
         let segments: Vec<Element<C>> = b
             .parts
@@ -77,7 +84,7 @@ impl<C: 'static> From<AllocationBar> for Element<C> {
             .filter(|p| p.weight.is_finite() && p.weight > 0. && total > 0.)
             .map(|p| {
                 hstack![]
-                    .flex(p.weight / total)
+                    .flex((p.weight / max_weight) / total)
                     .height(b.height)
                     .background(p.color.clone())
                     .into()
@@ -223,5 +230,17 @@ mod tests {
         .key("alloc")
         .into();
         assert!(e.validation_error.is_none());
+    }
+
+    #[test]
+    fn large_weights_still_render_non_zero_segments() {
+        let e: Element<()> = allocation_bar([
+            share("A", f32::MAX, "#111111"),
+            share("B", f32::MAX, "#222222"),
+        ])
+        .into();
+        let bar = &e.children[0];
+        assert_eq!(bar.children.len(), 2);
+        assert!(bar.children.iter().all(|c| c.node.flex > 0.));
     }
 }
