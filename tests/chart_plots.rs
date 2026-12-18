@@ -222,3 +222,62 @@ fn trimmed_first_frames_are_skipped_not_rejected() {
     let page: Element<()> = canvas(move |x| *x = c).width(10.).height(10.);
     assert!(page.build().is_ok());
 }
+
+#[test]
+fn timeline_points_are_focusable_only_inside_the_domain() {
+    let page: Element<()> = timeline_chart(
+        [("Tasks", ColorToken::Info)],
+        [(0, -2., -2.), (0, 5., 5.), (0, 10., 10.)],
+    )
+    .domain(0., 10.)
+    .reference(7.)
+    .connectors(false)
+    .key("points")
+    .on_select(|_, _| {})
+    .into();
+    let (doc, h) = page.build().unwrap().into_parts();
+    let mut rt = Runtime::new(doc, &h, &Bindings::default()).unwrap();
+    rt.layout(
+        Viewport::new(600., 300., 1.).unwrap(),
+        &Bindings::default(),
+        &mut Metrics,
+    )
+    .unwrap();
+    assert!(!rt.boxes().iter().any(|b| b.id == "points-0"));
+    for k in ["points-1", "points-2"] {
+        assert!(rt
+            .boxes()
+            .iter()
+            .any(|b| b.id == k && b.bounds.bounds()[2] >= 10.));
+    }
+}
+
+#[test]
+fn lone_event_infers_domain_and_preserves_input_index() {
+    let page: Element<App> =
+        timeline_chart([("Milestone", "#418E94")], [(42, 1., 2.), (0, 190., 190.)])
+            .key("lone")
+            .reference(190.)
+            .on_select(|a: &mut App, i| a.span = Some(i))
+            .into();
+    let (doc, mut h) = page.build().unwrap().into_parts();
+    let mut rt = Runtime::new(doc, &h, &Bindings::default()).unwrap();
+    rt.layout(
+        Viewport::new(600., 300., 1.).unwrap(),
+        &Bindings::default(),
+        &mut Metrics,
+    )
+    .unwrap();
+    let [x, y, w, hgt] = rt
+        .boxes()
+        .iter()
+        .find(|b| b.id == "lone-1")
+        .unwrap()
+        .bounds
+        .bounds();
+    let mut app = App::default();
+    rt.pointer_down(x + w / 2., y + hgt / 2.);
+    rt.pointer_up_outcome(x + w / 2., y + hgt / 2., &mut h, &mut app)
+        .unwrap();
+    assert_eq!(app.span, Some(1));
+}

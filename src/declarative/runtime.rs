@@ -48,6 +48,8 @@ pub struct TextStyle {
     pub italic: bool,
     /// Extra space after each character, as a fraction of the font size.
     pub tracking: f32,
+    /// Equal-width digits (OpenType `tnum`).
+    pub tabular_figures: bool,
     pub align: super::extras::TextAlign,
     /// Line height as a multiple of the font size; 0 keeps the default 1.2.
     pub line_height: f32,
@@ -82,6 +84,7 @@ impl Default for TextStyle {
             weight: 400,
             italic: false,
             tracking: 0.,
+            tabular_figures: false,
             align: super::extras::TextAlign::Start,
             line_height: 0.,
             max_lines: 0,
@@ -5451,6 +5454,7 @@ struct InheritedStyle {
     weight: Option<u16>,
     italic: Option<bool>,
     tracking: Option<f32>,
+    tabular: Option<bool>,
     align: Option<super::extras::TextAlign>,
     line_height: Option<f32>,
     color: Option<String>,
@@ -5478,6 +5482,7 @@ fn resolve_styles(
         .map(|v| matches!(v, FontSlant::Italic))
         .or(text.italic);
     text.tracking = n.style.letter_spacing.or(text.tracking);
+    text.tabular = n.style.tabular_figures.or(text.tabular);
     text.align = n.style.text_align.or(text.align);
     text.line_height = n.style.line_height.or(text.line_height);
     if let Some(size) = n.ext.responsive_font_size.as_ref() {
@@ -5518,6 +5523,7 @@ fn resolve_styles(
                 weight: text.weight.unwrap_or(400),
                 italic: text.italic.unwrap_or(false),
                 tracking: text.tracking.unwrap_or(0.),
+                tabular_figures: text.tabular.unwrap_or(false),
                 align: text.align.unwrap_or_default(),
                 line_height: text.line_height.unwrap_or(0.),
                 max_lines: n.style.max_lines.unwrap_or(0),

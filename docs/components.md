@@ -717,6 +717,21 @@ revenue(&App::default()).build()?;
 - `Candle::new(open, high, low, close).volume(v)` builds candlestick data;
   `.value_format(f)` formats tooltip and axis values.
 
+### Workflow and compact readouts
+
+See **Catalog → Charts → Workflow and compact readouts** for an interactive build pipeline.
+
+- `flow_graph(nodes, edges)` takes `flow_node(id, label).column(n)` and
+  `flow_edge(from_id, to_id)`. Supply a unique `.key()`, a fixed `.size(w, h)`,
+  and `.selected(id)` / `.on_select(...)` for inspection by stable string ID.
+  Set `NodeState` and `EdgeState` separately. Scroll horizontally when space is limited.
+- `allocation_bar([share(label, weight, color).value(formatted)])` normalizes
+  positive weights. Labels for missing or zero segments stay in the legend.
+- `status_dot(word, color, hollow)` pairs the marker with a word.
+  `key_values([(label, formatted)])` shows compact inspector rows.
+  `text(value).tabular_figures(true)` requests equal-width digits from the font.
+  Applications supply the semantics, units, formatted values and missing-data policy.
+
 ### Readings, ranges and timelines
 
 `line_plot`, `range_chart` and `timeline_chart` take the same `.key`,
@@ -752,6 +767,12 @@ heart(&App::default()).build()?;
 # Ok::<(), volt_ui_kit::declarative::DocumentError>(())
 ```
 
+- For independent activities use `.connectors(false)`. Equal start and end
+  values draw a selectable diamond; `.reference(38.)` draws a line at 38
+  in the same domain units. The caller supplies its clock, labels and zoom.
+  Selection uses original input indices. See **Catalog → Charts → Independent lanes and events**.
+- The chart does not interpret dates, synthesize events, or decide what
+  runs. Wrap it in a horizontal scroll container for wider domains.
 - A missing value (`f32::NAN`) leaves a gap instead of a line to zero; a lone
   value between gaps shows as a dot.
 - `.readout(true)` writes the selected point above the plot, for touch screens

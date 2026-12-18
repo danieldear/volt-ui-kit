@@ -134,6 +134,10 @@ pub(crate) struct NodeStyle {
     /// Rust-only tracking in em (fraction of the font size); schema 1 unchanged.
     #[serde(skip)]
     pub letter_spacing: Option<f32>,
+    /// Rust-only: equal-width digits (OpenType `tnum`) so columns of
+    /// figures line up and changing values don't shift; schema 1 unchanged.
+    #[serde(skip)]
+    pub tabular_figures: Option<bool>,
     #[serde(skip)]
     pub text_align: Option<super::extras::TextAlign>,
     #[serde(skip)]

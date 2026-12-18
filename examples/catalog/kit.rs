@@ -73,6 +73,8 @@ pub struct State {
     pub plot_pick: Option<usize>,
     pub range_pick: Option<usize>,
     pub span_pick: Option<usize>,
+    pub event_pick: Option<usize>,
+    pub stage_pick: Option<String>,
     pub draw_in: u64,
     /// Rich text page: the last link target clicked.
     pub last_link: Option<String>,
@@ -138,6 +140,8 @@ impl Default for State {
             plot_pick: None,
             range_pick: None,
             span_pick: None,
+            event_pick: None,
+            stage_pick: None,
             draw_in: 1,
             last_link: None,
         }
@@ -1634,6 +1638,7 @@ pub fn charts_doc(app: &App) -> Doc {
         ],
     )
     .key("timeline-demo")
+    .reference(245.)
     .size(560., 190.)
     .domain(0., 480.)
     .x_labels(["23:00", "01:00", "03:00", "05:00", "07:00"])
@@ -1676,6 +1681,59 @@ pub fn charts_doc(app: &App) -> Doc {
 )
 .domain(0., 480.).x_labels(["23:00", "01:00", "03:00", "05:00", "07:00"])
 .value_format(clock).readout(true).animate(app.revision)"##,
+            ),
+            section(
+                "chart-events",
+                "Independent lanes and events",
+                "Intervals show duration. Equal endpoints make selectable point events. The reference line is supplied by the caller. Select a mark for its readout.",
+                timeline_chart(
+                    [("Queue", "#B88734"), ("Build", "#418E94"), ("Release", "#6579BE")],
+                    [(0, 10., 10.), (1, 12., 48.), (2, 52., 52.)],
+                )
+                .key("pipeline-events").connectors(false)
+                .domain(0., 60.).reference(38.).size(560., 176.)
+                .x_labels(["0 min", "15 min", "30 min", "45 min", "60 min"])
+                .readout(true).selected(s.event_pick)
+                .on_select(|app: &mut App,i|app.kit.event_pick=flip(app.kit.event_pick,i)),
+                r##"timeline_chart([("Queue", "#B88734"), ("Build", "#418E94"), ("Release", "#6579BE")],
+    [(0, 10., 10.), (1, 12., 48.), (2, 52., 52.)])
+    .key("pipeline-events").connectors(false).domain(0., 60.).reference(38.)
+    .readout(true).selected(app.event_pick)
+    .on_select(|app: &mut App, i| app.event_pick = Some(i))"##,
+            ),
+            section(
+                "chart-flow",
+                "Workflow and compact readouts",
+                "Select a stage to inspect its identifier. State words and a labelled legend reinforce each colour. These examples describe a build queue.",
+                vstack![
+                    flow_graph(
+                        [flow_node("queue", "Queue").detail("4 jobs"),
+                         flow_node("build", "Build").column(1).state(NodeState::Active).detail("8 workers"),
+                         flow_node("release", "Release").column(2).state(NodeState::Off)],
+                        [flow_edge("queue","build").state(EdgeState::Active),
+                         flow_edge("build","release").state(EdgeState::Off)],
+                    ).key("build-flow").size(480., 88.)
+                    .selected(s.stage_pick.clone())
+                    .on_select(|app: &mut App, id| app.kit.stage_pick = Some(id)),
+                    key_values([("Selected stage", s.stage_pick.as_deref().unwrap_or("None"))]),
+                    hstack![
+                        status_dot("Workers online", "#418E94", false),
+                        text("08 / 12").tabular_figures(true)
+                    ].gap(10., Axis::Horizontal),
+                    allocation_bar([
+                        share("Busy", 8., "#418E94").value("8"),
+                        share("Free", 4., "#6579BE").value("4"),
+                    ]).key("worker-capacity"),
+                ].gap(10., Axis::Vertical),
+                r##"flow_graph([flow_node("a", "Queue"), flow_node("b", "Build").column(1)],
+    [flow_edge("a", "b").state(EdgeState::Active)])
+    .key("job-flow").size(330., 88.).selected(app.stage.clone())
+    .on_select(|app: &mut App, id| app.stage = Some(id));
+key_values([("Selected", app.stage.as_deref().unwrap_or("None"))]);
+status_dot("Workers online", "#418E94", false);
+text("08 / 12").tabular_figures(true);
+allocation_bar([share("Busy", 8., "#418E94").value("8"),
+                share("Free", 4., "#6579BE").value("4")]);"##,
             ),
             section(
                 "chart-canvas",
@@ -1753,8 +1811,16 @@ treemap_chart(nodes).key("space").size(560., 180.);"#),
                 "ValueRange::new(low, high).mid(m) per column; .color, .range, .readout, .animate.",
             ),
             (
+                "flow_graph(nodes, edges)",
+                "Stable stage IDs, .column(n), .state, .key, .size, .selected and .on_select.",
+            ),
+            (
+                "allocation_bar / status_dot / key_values",
+                "Weighted shares with labels, named state, formatted inspector rows. Use .tabular_figures(true) on numeric text.",
+            ),
+            (
                 "timeline_chart(lanes, spans)",
-                "(name, colour) lanes and (lane, start, end) spans; .domain, .connectors, .value_format, .readout, .animate.",
+                "(name, colour) lanes and (lane, start, end) spans; equal endpoints mark events; .domain, .reference, .connectors, .value_format, .readout, .animate.",
             ),
             (
                 "VectorPath::arc / sector / rounded_rectangle / trimmed",
@@ -2881,5 +2947,27 @@ stacked_bar_chart(["Q1", "Q2"], [("Americas", vec![420., 510.])])"#,
             ("stacked_bar_chart(categories, series)", "Series stacked per category, with legend"),
             ("nice_ticks(lo, hi, n) / short_number(v)", "Axis helpers: round ticks, 1.2k-style labels"),
         ],
+    }
+}
+
+#[cfg(test)]
+mod workflow_tests {
+    use super::*;
+
+    #[test]
+    fn catalog_builds_workflow_and_event_examples_with_and_without_selection() {
+        let mut app = App::new();
+        for selected in [false, true] {
+            app.kit.stage_pick = selected.then(|| "build".to_owned());
+            app.kit.event_pick = selected.then_some(2);
+            let mut found = Vec::new();
+            for section in charts_doc(&app).sections {
+                if matches!(section.id, "chart-events" | "chart-flow") {
+                    section.demo.build().expect("valid chart demo");
+                    found.push(section.id);
+                }
+            }
+            assert!(found.contains(&"chart-events") && found.contains(&"chart-flow"));
+        }
     }
 }

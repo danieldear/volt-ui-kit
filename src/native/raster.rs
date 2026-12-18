@@ -321,6 +321,7 @@ struct TextKey {
     size: u32,
     width: u32,
     tracking: u32,
+    tabular: bool,
     align: crate::declarative::TextAlign,
     line_height: u32,
     max_lines: u16,
@@ -1056,6 +1057,7 @@ impl RasterPainter {
             } else {
                 0
             },
+            tabular: style.tabular_figures,
             align: style.align,
             line_height: if style.line_height.is_finite() && style.line_height > 0. {
                 style.line_height.clamp(0.5, 4.).to_bits()
@@ -1116,6 +1118,13 @@ impl RasterPainter {
                 attrs
             } else {
                 attrs.letter_spacing(tracking)
+            };
+            let attrs = if key.tabular {
+                let mut features = cosmic_text::FontFeatures::new();
+                features.enable(cosmic_text::FeatureTag::new(b"tnum"));
+                attrs.font_features(features)
+            } else {
+                attrs
             };
             let requested_attrs = attrs.clone();
             let attrs = available_family_weight(&self.fonts, attrs);
@@ -2997,6 +3006,7 @@ impl RasterPainter {
         style.italic.hash(&mut h);
         style.size.to_bits().hash(&mut h);
         style.tracking.to_bits().hash(&mut h);
+        style.tabular_figures.hash(&mut h);
         style.line_height.to_bits().hash(&mut h);
         style.max_lines.hash(&mut h);
         style.no_wrap.hash(&mut h);
